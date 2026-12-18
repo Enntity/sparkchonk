@@ -1,0 +1,5 @@
+# Keep checksummed run outputs byte-for-byte on every platform.
+results/**/*.log -text whitespace=-blank-at-eof
+results/**/*.jsonl -text
+results/**/*.json -text
+results/**/*.err -text

@@ -1,0 +1,7 @@
+{"ready": true, "lanes": 1, "mode": "spark", "head_profile": "draft", "tile": 32768, "tiled_mx": false, "short_graphs": true, "w8a8": false, "nvfp4": true, "context": 32768, "load_s": 17.571938603, "free_bytes": 23467995135, "start_bytes": 93656592383, "vision": true, "engine_mode": "flash", "port": 8893}
+{"images": ["red"], "answer": "Red", "prompt": 114, "cached": 0, "ttft_s": 2.20650941, "elapsed_s": 2.4058753939999997, "drafted": 10, "accepted": 7, "decode_tps": 85.27031371610515, "vision_s": 1.72657683}
+{"images": ["blue"], "answer": "Blue", "prompt": 114, "cached": 0, "ttft_s": 0.6659401140000001, "elapsed_s": 0.9630228160000001, "drafted": 15, "accepted": 10, "decode_tps": 84.15165148188264, "vision_s": 0.233457766}
+{"images": ["red"], "answer": "Red", "prompt": 114, "cached": 0, "ttft_s": 0.539771752, "elapsed_s": 0.736923116, "drafted": 10, "accepted": 7, "decode_tps": 86.22816325024259, "vision_s": 0.145958369}
+{"images": ["blue", "red"], "answer": "Dark blue, red", "prompt": 207, "cached": 0, "ttft_s": 0.455780784, "elapsed_s": 1.113598082, "drafted": 33, "accepted": 23, "decode_tps": 85.13002040271675, "vision_s": 0.121222817}
+{"images": ["circles"], "answer": "3", "prompt": 198, "cached": 0, "ttft_s": 0.252456161, "elapsed_s": 0.448091075, "drafted": 10, "accepted": 9, "decode_tps": 97.11967875018463, "vision_s": 0.087811133}
+{"qualified": "vision and return to text", "token_hash": "17604c47a68538945b38fb9dc4fb3f2624189f15be9b2ef785fb8f08bee5e2fc"}

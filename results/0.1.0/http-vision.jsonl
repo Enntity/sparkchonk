@@ -1,0 +1,5 @@
+{"color": "red", "answer": "red", "prompt_tokens": 43, "completion_tokens": 16, "total_tokens": 59}
+{"color": "blue", "answer": "blue", "prompt_tokens": 43, "completion_tokens": 18, "total_tokens": 61}
+{"color": "green", "answer": "green", "prompt_tokens": 43, "completion_tokens": 17, "total_tokens": 60}
+{"color": "red", "answer": "red", "prompt_tokens": 43, "completion_tokens": 16, "total_tokens": 59}
+{"mode": "spark", "lanes": 4, "remote_url": 400, "text": "Paris"}

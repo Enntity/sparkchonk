@@ -1,0 +1,10 @@
+{"case": "retrieval", "trial": 0, "prompt": 8229, "tps": 4772.038417127975, "token_hash": "56e7a9a41757ef15e81c074a43b008d1487c163012da26dbe4f516051d57bd55", "cached": 0}
+{"case": "retrieval", "trial": 1, "prompt": 8229, "tps": 5044.530094395755, "token_hash": "56e7a9a41757ef15e81c074a43b008d1487c163012da26dbe4f516051d57bd55", "cached": 0}
+{"case": "retrieval", "trial": 2, "prompt": 8229, "tps": 5018.434786280932, "token_hash": "56e7a9a41757ef15e81c074a43b008d1487c163012da26dbe4f516051d57bd55", "cached": 0}
+{"case": "retrieval", "trial": 3, "prompt": 8229, "tps": 5018.397861864663, "token_hash": "56e7a9a41757ef15e81c074a43b008d1487c163012da26dbe4f516051d57bd55", "cached": 0}
+{"case": "retrieval", "trial": 0, "prompt": 32502, "tps": 5164.6855750942395, "token_hash": "8ab55b94b655699eb66cf4d2c858e383e4255c0918191eaf8970ad8e30bbc0d4", "cached": 0}
+{"case": "retrieval", "trial": 1, "prompt": 32502, "tps": 4898.363893982322, "token_hash": "8ab55b94b655699eb66cf4d2c858e383e4255c0918191eaf8970ad8e30bbc0d4", "cached": 0}
+{"case": "retrieval", "trial": 2, "prompt": 32502, "tps": 5024.807140617967, "token_hash": "8ab55b94b655699eb66cf4d2c858e383e4255c0918191eaf8970ad8e30bbc0d4", "cached": 0}
+{"case": "retrieval", "trial": 3, "prompt": 32502, "tps": 5008.975666131449, "token_hash": "8ab55b94b655699eb66cf4d2c858e383e4255c0918191eaf8970ad8e30bbc0d4", "cached": 0}
+{"case": "memo", "trial": 0, "prompt": 99, "tps": 76.39734429554315, "count": 1263, "token_hash": "69829d6407d555b6a2b1a143481feb49e3afb3ff7ea8571138cd76b219174651", "cached": 0}
+{"case": "memo", "trial": 1, "prompt": 99, "tps": 76.61518363497541, "count": 1263, "token_hash": "69829d6407d555b6a2b1a143481feb49e3afb3ff7ea8571138cd76b219174651", "cached": 0}
