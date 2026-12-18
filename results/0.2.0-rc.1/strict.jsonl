@@ -1,0 +1,7 @@
+{"ready": true, "lanes": 1, "mode": "strict", "head_profile": "full", "tile": 8, "tiled_mx": false, "short_graphs": true, "w8a8": false, "nvfp4": false, "context": 32768, "load_s": 16.395793353, "session_slots": 1, "kv_pool_tokens": null, "free_bytes": 34992959487, "start_bytes": 93656592383, "vision": true, "engine_mode": "fidelity"}
+{"images": ["red"], "answer": "Red", "prompt": 114, "cached": 0, "ttft_s": 3.315749335, "elapsed_s": 3.910016363, "decode_tps": 28.606668717955532, "vision_s": 2.400456998}
+{"images": ["blue"], "answer": "Blue", "prompt": 114, "cached": 0, "ttft_s": 1.090947871, "elapsed_s": 1.834422939, "decode_tps": 28.245735336480713, "vision_s": 0.205977474}
+{"images": ["red"], "answer": "Red", "prompt": 114, "cached": 0, "ttft_s": 1.70214568, "elapsed_s": 2.302101747, "decode_tps": 28.335408099140036, "vision_s": 0.828892085}
+{"images": ["blue", "red"], "answer": "Blue, red", "prompt": 207, "cached": 0, "ttft_s": 1.997108388, "elapsed_s": 3.1249229890000003, "decode_tps": 28.373457810908402, "vision_s": 0.449218746}
+{"images": ["circles"], "answer": "3", "prompt": 198, "cached": 0, "ttft_s": 1.6157611619999999, "elapsed_s": 2.2823898750000002, "decode_tps": 28.501622611626086, "vision_s": 0.069716602}
+{"qualified": "vision and return to text", "token_hash": "17604c47a68538945b38fb9dc4fb3f2624189f15be9b2ef785fb8f08bee5e2fc"}

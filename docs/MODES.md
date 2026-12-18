@@ -22,9 +22,11 @@ as needed. Its precision and candidate selection can change answers.
 MTP verification checks against the active target recipe.
 
 Use `./start.sh --mode spark up --no-screen --no-mtp` for the accelerated
-trunk with a full vocabulary. In a single lane, `--cache` disables drafting
-and enables exact text prefix replay. Image requests always invalidate
-that prefix. The prompt token IDs encode image geometry, so matching IDs
+trunk with a full vocabulary. Default Spark chat caches exact input
+prefixes with MTP and
+[continuous batching](SESSIONS.md). The legacy single-lane `--cache`
+option disables drafting and enables target-only replay instead. Images
+bypass text reuse. The prompt token IDs encode image geometry, so matching IDs
 alone cannot establish that two images have the same pixels.
 
 Positive temperature requires the full head with MTP off. The sampler

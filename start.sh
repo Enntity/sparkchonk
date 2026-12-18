@@ -13,7 +13,7 @@ export SPARKCHONK_HOME=${SPARKCHONK_HOME:-"$root/.work"}
 work=$SPARKCHONK_HOME
 weights=${SPARKCHONK_WEIGHTS:-"${MODEL_ROOT:-$HOME/models/sparkchonk}/NemoChonk-Nano-95B-A7B-Preview"}
 atlas=${ATLAS_SOURCE:-"$work/atlas"}
-export MODE=${MODE:-spark} PROFILE=${PROFILE:-1x32k} PORT=${PORT:-8893}
+export MODE=${MODE:-spark} PROFILE=${PROFILE:-auto} PORT=${PORT:-8893}
 export PYTHONPATH="$root/install"
 export ATLAS_TARGET_HW=gb10 ATLAS_TARGET_MODEL=nemochonk-nano ATLAS_TARGET_QUANT=mxfp4
 export CUDARC_CUDA_VERSION=13000 CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4}
@@ -25,11 +25,12 @@ py="$work/.venv/bin/python"
 bin="$atlas/target/release/examples/nemochonk"
 usage() {
   cat <<'EOF'
-./start.sh [--model nano] [--mode spark|strict] [--profile 1x32k|1x128k|1x1m|4x64k]
+./start.sh [--model nano] [--mode spark|strict] [--profile auto|1x32k|1x128k|1x1m|4x64k]
            [up|stop|status|logs|build|download|verify|test|serve|ask "prompt" [--image FILE]]
-           [bench|vision|batch-images|context|compare|sweep|prose|regression|lanes]
+           [bench|vision|batch-images|context|compare|sweep|prose|regression|lanes|full_session|session_speed]
 ./start.sh --version
-Default: up, spark, 1x32k on 127.0.0.1:8893. See ./start.sh serve --help for engine flags.
+[--prefix-cache-dir DIR --prefix-cache-gb N] up [--kv-pool-tokens N]
+Default: up, spark, auto on 127.0.0.1:8893. See ./start.sh serve --help for engine flags.
 EOF
 }
 # As in SparkQwen, the model and precision flags may precede the action.
@@ -38,6 +39,8 @@ while (($#)); do
     --model) SPARKCHONK_MODEL=${2:?missing model}; shift 2 ;;
     --mode) MODE=${2:?missing mode}; shift 2 ;;
     --profile) PROFILE=${2:?missing profile}; shift 2 ;;
+    --prefix-cache-dir) export PREFIX_CACHE_DIR=${2:?missing path}; shift 2 ;;
+    --prefix-cache-gb) export PREFIX_CACHE_GB=${2:?missing budget}; shift 2 ;;
     --port) PORT=${2:?missing port}; shift 2 ;;
     --version) exec python3 "$root/install/engine.py" --version ;;
     -h|--help|help) usage; exit 0 ;;
@@ -56,6 +59,8 @@ case "$action" in
 esac
 [[ $MODE == strict || $MODE == spark ]] || { echo 'Use --mode strict or spark' >&2; exit 2; }
 case "$PROFILE" in
+  auto)
+    case "$action" in up|serve|full_session|session_speed) ;; *) PROFILE=1x32k ;; esac ;;
   1x32k|1x128k|1x1m) ;;
   4x64k) [[ $MODE == spark ]] || { echo '4x64k requires spark mode' >&2; exit 2; } ;;
   *) echo 'Invalid PROFILE' >&2; exit 2 ;;
@@ -88,7 +93,7 @@ case "$action" in
     done
     exec python3 "$root/install/service.py" up "$py" "$root/install/run.py" --binary "$bin" --weights "$weights" "$@"
     ;;
-  serve|ask|bench|vision|batch-images|context|compare|sweep|prose|regression|lanes)
+  serve|ask|bench|vision|batch-images|context|compare|sweep|prose|regression|lanes|full_session|session_speed)
     case "$action" in
       ask) script=install/run.py; set -- --prompt "${1:?supply a prompt}" "${@:2}" ;;
       serve) script=install/run.py ;;

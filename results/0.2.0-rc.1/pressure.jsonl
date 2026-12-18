@@ -1,0 +1,5 @@
+{"prompt": 28, "cached": 0, "cache_source": "cold", "peak_lanes": 1, "joined": false, "ttft_s": 0.157313651}
+{"prompt": 28, "cached": 0, "cache_source": "cold", "peak_lanes": 1, "joined": false, "ttft_s": 0.159758056}
+{"prompt": 28, "cached": 0, "cache_source": "cold", "peak_lanes": 1, "joined": false, "ttft_s": 0.631446045}
+{"prompt": 28, "cached": 27, "cache_source": "device", "peak_lanes": 1, "joined": false, "ttft_s": 0.016592932}
+{"verified": "admission under pressure and tail reclamation"}

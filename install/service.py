@@ -27,13 +27,19 @@ def birth(pid):
 def alive(state):
     pid = state["pid"]
     try:
-        return bool(state["birth"]) and birth(pid) == state["birth"] and os.getpgid(pid) == pid
+        return (
+            bool(state["birth"])
+            and birth(pid) == state["birth"]
+            and os.getpgid(pid) == pid
+        )
     except ProcessLookupError:
         return False
 
 
 def health(state):
-    with urllib.request.urlopen(f"http://127.0.0.1:{state['port']}/health", timeout=3) as r:
+    with urllib.request.urlopen(
+        f"http://127.0.0.1:{state['port']}/health", timeout=3
+    ) as r:
         info = json.load(r)
         if not info["ready"] or info["instance"] != str(state["pid"]):
             raise ValueError("Another process owns this address")
@@ -42,8 +48,9 @@ def health(state):
 
 def stop(state):
     if alive(state):
-        os.killpg(state["pid"], signal.SIGTERM)
-        for _ in range(200):
+        # Stop the HTTP owner first. Its EOF lets Atlas flush idle sessions.
+        os.kill(state["pid"], signal.SIGTERM)
+        for _ in range(3050 if state.get("spill") else 200):
             if not alive(state):
                 break
             time.sleep(0.1)
@@ -76,7 +83,15 @@ def main(action, command):
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
-        state = {"pid": child.pid, "birth": birth(child.pid), "port": port}
+        state = {
+            "spill": bool(
+                os.environ.get("PREFIX_CACHE_DIR")
+                or any(opt.startswith("--prefix-cache-dir") for opt in command)
+            ),
+            "pid": child.pid,
+            "birth": birth(child.pid),
+            "port": port,
+        }
         try:
             STATE.write_text(json.dumps(state))
             for _ in range(900):
@@ -88,13 +103,18 @@ def main(action, command):
                     time.sleep(1)
                     continue
                 payload = json.dumps(
-                    {"messages": [{"role": "user", "content": "Reply OK."}], "max_tokens": 48}
+                    {
+                        "messages": [{"role": "user", "content": "Reply OK."}],
+                        "max_tokens": 48,
+                    }
                 ).encode()
                 url = f"http://127.0.0.1:{port}/v1/chat/completions"
                 with urllib.request.urlopen(url, data=payload, timeout=120) as r:
                     if not json.load(r)["usage"]["completion_tokens"]:
                         raise ValueError("No generated tokens")
-                print(f"SparkChonk ready at http://127.0.0.1:{port}/v1 ({info['mode']})")
+                print(
+                    f"SparkChonk ready at http://127.0.0.1:{port}/v1 ({info['mode']})"
+                )
                 return
             raise SystemExit("Startup timed out. Inspect ./start.sh logs")
         except BaseException:

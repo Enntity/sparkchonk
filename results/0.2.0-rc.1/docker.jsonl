@@ -1,0 +1,2 @@
+{"ready": true, "lanes": 1, "mode": "fidelity", "head_profile": "full", "tile": 8, "tiled_mx": false, "short_graphs": true, "w8a8": false, "nvfp4": false, "context": 32768, "load_s": 19.97401445, "session_slots": 1, "kv_pool_tokens": null, "free_bytes": 34990862335, "start_bytes": 93656592383}
+{"ids": [1035], "prompt": 1, "cached": 0, "ttft_s": 0.067808678, "elapsed_s": 0.067809921, "decode_tps": 0.0}

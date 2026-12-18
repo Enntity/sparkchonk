@@ -14,8 +14,18 @@ The native implementation reuses the Atlas GLM tensor-core GEMV path, Qwen
 prompt kernels, QSA selection, NVFP4 packing and the SparkQwen vocabulary
 screen. It keeps recurrent state and KV on device, reuses temporary buffers
 and records separate CUDA graphs for short and indexed decode. Multiple
-lanes have separate state and KV. Each lane prefills independently before
-sharing decode work.
+lanes have separate state and KV. The session dispatcher admits text
+requests between verification steps. When decoding is active, new prompts
+advance in chunks of up to 512 tokens per slot per tick. With no active
+decode, the engine uses the configured wide prompt tiles.
+
+CUDA virtual mappings keep a fixed address per KV plane through graph
+replays. Startup records the per-slot prompt graphs before accepting
+requests. The allocator synchronizes the stream before releasing pages.
+Spilled checkpoints reuse the Atlas tier’s filesystem checks and positional
+I/O. As in SparkQwen, the disk tier is optional and separated by recipe.
+Nano couples all nine KV planes with one recurrent snapshot to prevent
+mismatched restoration. See [session sizing and storage](SESSIONS.md).
 
 ## Images
 
@@ -44,11 +54,11 @@ After `./start.sh build`, on Linux ARM64 with NVIDIA Container Toolkit,
 package the compiled native runner with CUDA runtime libraries.
 
 ```bash
-docker build --no-cache -t sparkchonk-native:0.1.0 -f install/Dockerfile \
+docker build --no-cache -t sparkchonk-native:0.2.0-rc.1 -f install/Dockerfile \
   "${ATLAS_SOURCE:-$PWD/.work/atlas}/target/release/examples"
 echo '{"ids":[1],"max_tokens":1,"eos":2,"cache":false,"serial":false,"screen":false}' |
   docker run --rm -i --gpus all -v "$SPARKCHONK_WEIGHTS:/weights:ro" \
-  sparkchonk-native:0.1.0 /weights 32768 fidelity full
+  sparkchonk-native:0.2.0-rc.1 /weights 32768 fidelity full
 ```
 
 Set `SPARKCHONK_WEIGHTS` to an absolute checkpoint directory first. This

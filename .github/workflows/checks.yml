@@ -15,4 +15,5 @@ jobs:
       - run: PYTHONPATH=install python -m unittest discover -s tests
       - run: cd results/0.1.0 && sha256sum --check SHA256SUMS
       - run: cd results/0.1.1-rc.1 && sha256sum --check SHA256SUMS
+      - run: cd results/0.2.0-rc.1 && sha256sum --check SHA256SUMS
       - run: GIT_LFS_SKIP_SMUDGE=1 python install/engine.py .work/atlas
