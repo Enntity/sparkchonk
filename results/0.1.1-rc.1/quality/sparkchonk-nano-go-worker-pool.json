@@ -1,0 +1,489 @@
+{
+  "task": "go-worker-pool",
+  "category": "coding",
+  "interpretation": "diagnostic_only",
+  "task_status": "experimental",
+  "suite_version": "0.8",
+  "suite_sha256": "5cc9c174eae3cfd93cbe9300aa25ddc534210fb3e72ae56eb4ed1340d8f465c8",
+  "task_sha256": "708c77fde529a29156998b1307b5294912874632580f825400b8487fad94f76e",
+  "request": {
+    "temperature": 0,
+    "top_p": 1,
+    "seed": 20261011,
+    "max_tokens": 8192,
+    "max_steps": 0,
+    "task_seconds": 300,
+    "reasoning_effort": "low",
+    "thinking": "default"
+  },
+  "arkade_revision": null,
+  "runtime_image_id": "sha256:b424c6981c732494d615ff53a0f155a04e4a31f515f5c65c29d82442a374ce14",
+  "requested_model": "sparkchonk-nano",
+  "observed_models": [
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano"
+  ],
+  "model_match": true,
+  "started_at": "2026-12-18T06:56:03.176592+00:00",
+  "finished_at": "2026-12-18T06:59:07.546944+00:00",
+  "elapsed_seconds": 177.9,
+  "usage": {
+    "prompt_tokens": 28178,
+    "completion_tokens": 10552,
+    "reasoning_tokens": 0
+  },
+  "reasoning_diagnostics": {
+    "characters": 9,
+    "repeated_trigram_fraction": 0.0,
+    "loop_detected": false
+  },
+  "tool_diagnostics": {
+    "parsed_calls": 13,
+    "invalid_calls": 1,
+    "no_call_or_answer": false,
+    "unfinished_after_tool": false,
+    "unparsed_tool_markup": false
+  },
+  "steps": 10,
+  "checks": {
+    "acceptance": true,
+    "public_tests": true,
+    "regression_test_added": true,
+    "gofmt": true
+  },
+  "artefact_passed": true,
+  "conversation_finished": true,
+  "governor_notices": [
+    {
+      "kind": "repeated_green_test",
+      "message": "Governor: public tests passed twice with no intervening edit. Check the requested deliverables once and give your final answer. Do not rerun the same passing test without new evidence."
+    }
+  ],
+  "passed": true,
+  "failure": null,
+  "answer": "Implemented the bounded worker pool in `pool.go` with:\n\n- At most `workerCount` concurrent processors; nonpositive values use one worker.\n- Exactly one result per job when the context remains active.\n- Preservation of `ID`, `Output`, and `Err`.\n- Cancellation-aware job receiving and result sending.\n- Output closure after all workers exit.\n\nAdded regression tests in `pool_test.go` for result completeness, output closure, bounded parallelism, and cancellation. Only `pool.go` and `pool_test.go` were edited.\n\nValidation: `run_tests` passed twice.",
+  "calls": [
+    {
+      "name": "list_files",
+      "arguments": "{}",
+      "result": {
+        "files": [
+          "go.mod",
+          "pool.go",
+          "pool_test.go",
+          "types.go"
+        ]
+      }
+    },
+    {
+      "name": "read_file",
+      "arguments": "{\"path\": \"pool.go\", \"offset\": 0, \"limit\": 250}",
+      "result": {
+        "total_lines": 17,
+        "text": "1: package pool\n2: \n3: import \"context\"\n4: \n5: func Run(ctx context.Context, jobs <-chan Job, workerCount int, process Processor) <-chan Result {\n6:     out := make(chan Result)\n7:     go func() {\n8:         defer close(out)\n9:         for job := range jobs {\n10:             go func() {\n11:                 value, err := process(ctx, job)\n12:                 out <- Result{ID: job.ID, Output: value, Err: err}\n13:             }()\n14:         }\n15:     }()\n16:     return out\n17: }"
+      }
+    },
+    {
+      "name": "read_file",
+      "arguments": "{\"path\": \"types.go\", \"offset\": 0, \"limit\": 250}",
+      "result": {
+        "total_lines": 7,
+        "text": "1: package pool\n2: \n3: import \"context\"\n4: \n5: type Job struct { ID string; Input int64 }\n6: type Result struct { ID string; Output int64; Err error }\n7: type Processor func(context.Context, Job) (int64, error)"
+      }
+    },
+    {
+      "name": "read_file",
+      "arguments": "{\"path\": \"pool_test.go\", \"offset\": 0, \"limit\": 250}",
+      "result": {
+        "total_lines": 14,
+        "text": "1: package pool\n2: \n3: import (\n4:     \"context\"\n5:     \"testing\"\n6: )\n7: \n8: func TestRunOne(t *testing.T) {\n9:     jobs := make(chan Job, 1)\n10:     jobs <- Job{ID: \"a\", Input: 2}\n11:     close(jobs)\n12:     got := <-Run(context.Background(), jobs, 1, func(_ context.Context, j Job) (int64, error) { return j.Input * 2, nil })\n13:     if got.ID != \"a\" || got.Output != 4 { t.Fatalf(\"unexpected result: %+v\", got) }\n14: }"
+      }
+    },
+    {
+      "name": "read_file",
+      "arguments": "{\"path\": \"go.mod\", \"offset\": 0, \"limit\": 50}",
+      "result": {
+        "total_lines": 3,
+        "text": "1: module rigmark.example/pool\n2: \n3: go 1.26"
+      }
+    },
+    {
+      "name": "write_file",
+      "arguments": "{\"path\": \"pool.go\", \"content\": \"package pool\\n\\nimport (\\n\\t\\\"context\\\"\\n\\t\\\"sync\\\"\\n)\\n\\nfunc Run(ctx context.Context, jobs <-chan Job, workerCount int, process Processor) <-chan Result {\\n\\tif workerCount <= 0 {\\n\\t\\tworkerCount = 1\\n\\t}\\n\\n\\tout := make(chan Result)\\n\\tvar workers sync.WaitGroup\\n\\tworkers.Add(workerCount)\\n\\n\\tfor i := 0; i < workerCount; i++ {\\n\\t\\tgo func() {\\n\\t\\t\\tdefer workers.Done()\\n\\t\\t\\tfor {\\n\\t\\t\\t\\tvar job Job\\n\\t\\t\\t\\tvar ok bool\\n\\t\\t\\t\\tselect {\\n\\t\\t\\t\\tcase <-ctx.Done():\\n\\t\\t\\t\\t\\treturn\\n\\t\\t\\t\\tcase job, ok = <-jobs:\\n\\t\\t\\t\\t\\tif !ok {\\n\\t\\t\\t\\t\\t\\treturn\\n\\t\\t\\t\\t\\t}\\n\\t\\t\\t\\t}\\n\\n\\t\\t\\t\\t// Avoid starting new work if cancellation and a job became\\n\\t\\t\\t\\t// ready at the same time.\\n\\t\\t\\t\\tif ctx.Err() != nil {\\n\\t\\t\\t\\t\\treturn\\n\\t\\t\\t\\t}\\n\\n\\t\\t\\t\\toutput, err := process(ctx, job)\\n\\t\\t\\t\\tselect {\\n\\t\\t\\t\\tcase out <- Result{ID: job.ID, Output: output, Err: err}:\\n\\t\\t\\t\\tcase <-ctx.Done():\\n\\t\\t\\t\\t\\treturn\\n\\t\\t\\t\\t}\\n\\t\\t\\t}\\n\\t\\t}()\\n\\t}\\n\\n\\tgo func() {\\n\\t\\tworkers.Wait()\\n\\t\\tclose(out)\\n\\t}()\\n\\treturn out\\n}\\n\"}",
+      "result": {
+        "written": "pool.go"
+      }
+    },
+    {
+      "name": "write_file",
+      "arguments": "{\"path\": \"pool_test.go\", \"content\": \"package pool\\n\\nimport (\\n\\t\\\"context\\\"\\n\\t\\\"errors\\\"\\n\\t\\\"testing\\\"\\n\\t\\\"time\\\"\\n)\\n\\nfunc TestRunOne(t *testing.T) {\\n\\tjobs := make(chan Job, 1)\\n\\tjobs <- Job{ID: \\\"a\\\", Input: 2}\\n\\tclose(jobs)\\n\\tgot := <-Run(context.Background(), jobs, 1, func(_ context.Context, j Job) (int64, error) { return j.Input * 2, nil })\\n\\tif got.ID != \\\"a\\\" || got.Output != 4 {\\n\\t\\tt.Fatalf(\\\"unexpected result: %+v\\\", got)\\n\\t}\\n}\\n\\nfunc TestRunProcessesEveryJobAndClosesOutput(t *testing.T) {\\n\\tjobs := make(chan Job, 4)\\n\\tfor i, id := range []string{\\\"a\\\", \\\"b\\\", \\\"c\\\", \\\"d\\\"} {\\n\\t\\tjobs <- Job{ID: id, Input: int64(i + 1)}\\n\\t}\\n\\tclose(jobs)\\n\\n\\twantErr := errors.New(\\\"processing failed\\\")\\n\\tout := Run(context.Background(), jobs, 2, func(_ context.Context, j Job) (int64, error) {\\n\\t\\tif j.ID == \\\"b\\\" {\\n\\t\\t\\treturn j.Input * 2, wantErr\\n\\t\\t}\\n\\t\\treturn j.Input * 2, nil\\n\\t})\\n\\n\\tgot := make(map[string]Result, 4)\\n\\tfor i := 0; i < 4; i++ {\\n\\t\\tselect {\\n\\t\\tcase result, ok := <-out:\\n\\t\\t\\tif !ok {\\n\\t\\t\\t\\tt.Fatal(\\\"output closed before all results were received\\\")\\n\\t\\t\\t}\\n\\t\\t\\tif _, exists := got[result.ID]; exists {\\n\\t\\t\\t\\tt.Fatalf(\\\"duplicate result for job %q\\\", result.ID)\\n\\t\\t\\t}\\n\\t\\t\\tgot[result.ID] = result\\n\\t\\tcase <-time.After(time.Second):\\n\\t\\t\\tt.Fatal(\\\"timed out waiting for results\\\")\\n\\t\\t}\\n\\t}\\n\\n\\tfor i, id := range []string{\\\"a\\\", \\\"b\\\", \\\"c\\\", \\\"d\\\"} {\\n\\t\\tresult, ok := got[id]\\n\\t\\tif !ok {\\n\\t\\t\\tt.Fatalf(\\\"missing result for job %q\\\", id)\\n\\t\\t}\\n\\t\\tif result.Output != int64(i+1)*2 {\\n\\t\\t\\tt.Errorf(\\\"job %q output = %d, want %d\\\", id, result.Output, int64(i+1)*2)\\n\\t\\t}\\n\\t\\tif id == \\\"b\\\" {\\n\\t\\t\\tif result.Err != wantErr {\\n\\t\\t\\t\\tt.Errorf(\\\"job %q error = %v, want %v\\\", id, result.Err, wantErr)\\n\\t\\t\\t}\\n\\t\\t} else if result.Err != nil {\\n\\t\\t\\tt.Errorf(\\\"job %q unexpected error: %v\\\", id, result.Err)\\n\\t\\t}\\n\\t}\\n\\n\\tselect {\\n\\tcase _, ok := <-out:\\n\\t\\tif ok {\\n\\t\\t\\tt.Fatal(\\\"received an extra result\\\")\\n\\t\\t}\\n\\tcase <-time.After(time.Second):\\n\\t\\tt.Fatal(\\\"output was not closed\\\")\\n\\t}\\n}\\n\\nfunc TestRunBoundsParallelism(t *testing.T) {\\n\\tconst jobCount = 6\\n\\tjobs := make(chan Job, jobCount)\\n\\tfor i := 0; i < jobCount; i++ {\\n\\t\\tjobs <- Job{ID: string(rune('a' + i)), Input: int64(i)}\\n\\t}\\n\\tclose(jobs)\\n\\n\\tstarted := make(chan struct{}, jobCount)\\n\\trelease := make(chan struct{})\\n\\tout := Run(context.Background(), jobs, 2, func(_ context.Context, j Job) (int64, error) {\\n\\t\\tstarted <- struct{}{}\\n\\t\\t<-release\\n\\t\\treturn j.Input, nil\\n\\t})\\n\\n\\tfor i := 0; i < 2; i++ {\\n\\t\\tselect {\\n\\t\\tcase <-started:\\n\\t\\tcase <-time.After(time.Second):\\n\\t\\t\\tt.Fatal(\\\"workers did not start\\\")\\n\\t\\t}\\n\\t}\\n\\n\\tselect {\\n\\tcase <-started:\\n\\t\\tt.Fatal(\\\"more than two processors ran concurrently\\\")\\n\\tcase <-time.After(50 * time.Millisecond):\\n\\t}\\n\\n\\tclose(release)\\n\\tfor i := 0; i < jobCount; i++ {\\n\\t\\tselect {\\n\\t\\tcase _, ok := <-out:\\n\\t\\t\\tif !ok {\\n\\t\\t\\t\\tt.Fatal(\\\"output closed before all results were received\\\")\\n\\t\\t\\t}\\n\\t\\tcase <-time.After(time.Second):\\n\\t\\t\\tt.Fatal(\\\"timed out waiting for results\\\")\\n\\t\\t}\\n\\t}\\n\\tselect {\\n\\tcase _, ok := <-out:\\n\\t\\tif ok {\\n\\t\\t\\tt.Fatal(\\\"received an extra result\\\")\\n\\t\\t}\\n\\tcase <-time.After(time.Second):\\n\\t\\tt.Fatal(\\\"output was not closed\\\")\\n\\t}\\n}\\n\\nfunc TestRunCancellationStopsWithOpenJobsAndUnreadOutput(t *testing.T) {\\n\\tctx, cancel := context.WithCancel(context.Background())\\n\\tjobs := make(chan Job) // Deliberately left open.\\n\\tstarted := make(chan struct{}, 1)\\n\\tout := Run(ctx, jobs, 1, func(ctx context.Context, _ Job) (int64, error) {\\n\\t\\tstarted <- struct{}{}\\n\\t\\t<-ctx.Done()\\n\\t\\treturn 0, ctx.Err()\\n\\t})\\n\\n\\t// Send a job only after Run has started its worker.\\n\\tselect {\\n\\tcase <-started:\\n\\t\\tt.Fatal(\\\"processor started without a job\\\")\\n\\tcase jobs <- Job{ID: \\\"job\\\", Input: 1}:\\n\\tcase <-time.After(time.Second):\\n\\t\\tt.Fatal(\\\"worker did not receive a job\\\")\\n\\t}\\n\\tselect {\\n\\tcase <-started:\\n\\tcase <-time.After(time.Second):\\n\\t\\tt.Fatal(\\\"processor did not start\\\")\\n\\t}\\n\\n\\tcancel()\\n\\tdeadline := time.After(time.Second)\\n\\tfor {\\n\\t\\tselect {\\n\\t\\tcase _, ok := <-out:\\n\\t\\t\\tif !ok {\\n\\t\\t\\t\\treturn\\n\\t\\t\\t}\\n\\t\\t\\t// A result already being sent may be received; keep draining so\\n\\t\\t\\t// the test also covers callers that are not reading output.\\n\\t\\tcase <-deadline:\\n\\t\\t\\tt.Fatal(\\\"Run did not stop and close its output after cancellation\\\")\\n\\t\\t}\\n\\t}\\n}\\n\"}",
+      "result": {
+        "written": "pool_test.go"
+      }
+    },
+    {
+      "name": "run_tests",
+      "arguments": "{}",
+      "result": {
+        "exit_code": 0,
+        "timeout": false,
+        "output": "ok  \trigmark.example/pool\t1.063s\n"
+      }
+    },
+    {
+      "name": "format_go",
+      "arguments": "{}",
+      "result": {
+        "exit_code": 0,
+        "timeout": false,
+        "output": ""
+      }
+    },
+    {
+      "name": "run_tests",
+      "arguments": "{}",
+      "result": {
+        "exit_code": 0,
+        "timeout": false,
+        "output": "ok  \trigmark.example/pool\t1.062s\n"
+      }
+    },
+    {
+      "name": "read_file",
+      "arguments": "{\"path\": \"pool.go\", \"offset\": 0, \"limit\": 250}",
+      "result": {
+        "total_lines": 53,
+        "text": "1: package pool\n2: \n3: import (\n4: \t\"context\"\n5: \t\"sync\"\n6: )\n7: \n8: func Run(ctx context.Context, jobs <-chan Job, workerCount int, process Processor) <-chan Result {\n9: \tif workerCount <= 0 {\n10: \t\tworkerCount = 1\n11: \t}\n12: \n13: \tout := make(chan Result)\n14: \tvar workers sync.WaitGroup\n15: \tworkers.Add(workerCount)\n16: \n17: \tfor i := 0; i < workerCount; i++ {\n18: \t\tgo func() {\n19: \t\t\tdefer workers.Done()\n20: \t\t\tfor {\n21: \t\t\t\tvar job Job\n22: \t\t\t\tvar ok bool\n23: \t\t\t\tselect {\n24: \t\t\t\tcase <-ctx.Done():\n25: \t\t\t\t\treturn\n26: \t\t\t\tcase job, ok = <-jobs:\n27: \t\t\t\t\tif !ok {\n28: \t\t\t\t\t\treturn\n29: \t\t\t\t\t}\n30: \t\t\t\t}\n31: \n32: \t\t\t\t// Avoid starting new work if cancellation and a job became\n33: \t\t\t\t// ready at the same time.\n34: \t\t\t\tif ctx.Err() != nil {\n35: \t\t\t\t\treturn\n36: \t\t\t\t}\n37: \n38: \t\t\t\toutput, err := process(ctx, job)\n39: \t\t\t\tselect {\n40: \t\t\t\tcase out <- Result{ID: job.ID, Output: output, Err: err}:\n41: \t\t\t\tcase <-ctx.Done():\n42: \t\t\t\t\treturn\n43: \t\t\t\t}\n44: \t\t\t}\n45: \t\t}()\n46: \t}\n47: \n48: \tgo func() {\n49: \t\tworkers.Wait()\n50: \t\tclose(out)\n51: \t}()\n52: \treturn out\n53: }"
+      }
+    },
+    {
+      "name": "read_file",
+      "arguments": "{\"path\": \"pool_test.go\", \"offset\": 0, \"limit\": 300}",
+      "result": {
+        "error": "invalid offset/limit",
+        "kind": "invalid_tool_call"
+      }
+    },
+    {
+      "name": "read_file",
+      "arguments": "{\"path\": \"pool_test.go\", \"offset\": 0, \"limit\": 250}",
+      "result": {
+        "total_lines": 167,
+        "text": "1: package pool\n2: \n3: import (\n4: \t\"context\"\n5: \t\"errors\"\n6: \t\"testing\"\n7: \t\"time\"\n8: )\n9: \n10: func TestRunOne(t *testing.T) {\n11: \tjobs := make(chan Job, 1)\n12: \tjobs <- Job{ID: \"a\", Input: 2}\n13: \tclose(jobs)\n14: \tgot := <-Run(context.Background(), jobs, 1, func(_ context.Context, j Job) (int64, error) { return j.Input * 2, nil })\n15: \tif got.ID != \"a\" || got.Output != 4 {\n16: \t\tt.Fatalf(\"unexpected result: %+v\", got)\n17: \t}\n18: }\n19: \n20: func TestRunProcessesEveryJobAndClosesOutput(t *testing.T) {\n21: \tjobs := make(chan Job, 4)\n22: \tfor i, id := range []string{\"a\", \"b\", \"c\", \"d\"} {\n23: \t\tjobs <- Job{ID: id, Input: int64(i + 1)}\n24: \t}\n25: \tclose(jobs)\n26: \n27: \twantErr := errors.New(\"processing failed\")\n28: \tout := Run(context.Background(), jobs, 2, func(_ context.Context, j Job) (int64, error) {\n29: \t\tif j.ID == \"b\" {\n30: \t\t\treturn j.Input * 2, wantErr\n31: \t\t}\n32: \t\treturn j.Input * 2, nil\n33: \t})\n34: \n35: \tgot := make(map[string]Result, 4)\n36: \tfor i := 0; i < 4; i++ {\n37: \t\tselect {\n38: \t\tcase result, ok := <-out:\n39: \t\t\tif !ok {\n40: \t\t\t\tt.Fatal(\"output closed before all results were received\")\n41: \t\t\t}\n42: \t\t\tif _, exists := got[result.ID]; exists {\n43: \t\t\t\tt.Fatalf(\"duplicate result for job %q\", result.ID)\n44: \t\t\t}\n45: \t\t\tgot[result.ID] = result\n46: \t\tcase <-time.After(time.Second):\n47: \t\t\tt.Fatal(\"timed out waiting for results\")\n48: \t\t}\n49: \t}\n50: \n51: \tfor i, id := range []string{\"a\", \"b\", \"c\", \"d\"} {\n52: \t\tresult, ok := got[id]\n53: \t\tif !ok {\n54: \t\t\tt.Fatalf(\"missing result for job %q\", id)\n55: \t\t}\n56: \t\tif result.Output != int64(i+1)*2 {\n57: \t\t\tt.Errorf(\"job %q output = %d, want %d\", id, result.Output, int64(i+1)*2)\n58: \t\t}\n59: \t\tif id == \"b\" {\n60: \t\t\tif result.Err != wantErr {\n61: \t\t\t\tt.Errorf(\"job %q error = %v, want %v\", id, result.Err, wantErr)\n62: \t\t\t}\n63: \t\t} else if result.Err != nil {\n64: \t\t\tt.Errorf(\"job %q unexpected error: %v\", id, result.Err)\n65: \t\t}\n66: \t}\n67: \n68: \tselect {\n69: \tcase _, ok := <-out:\n70: \t\tif ok {\n71: \t\t\tt.Fatal(\"received an extra result\")\n72: \t\t}\n73: \tcase <-time.After(time.Second):\n74: \t\tt.Fatal(\"output was not closed\")\n75: \t}\n76: }\n77: \n78: func TestRunBoundsParallelism(t *testing.T) {\n79: \tconst jobCount = 6\n80: \tjobs := make(chan Job, jobCount)\n81: \tfor i := 0; i < jobCount; i++ {\n82: \t\tjobs <- Job{ID: string(rune('a' + i)), Input: int64(i)}\n83: \t}\n84: \tclose(jobs)\n85: \n86: \tstarted := make(chan struct{}, jobCount)\n87: \trelease := make(chan struct{})\n88: \tout := Run(context.Background(), jobs, 2, func(_ context.Context, j Job) (int64, error) {\n89: \t\tstarted <- struct{}{}\n90: \t\t<-release\n91: \t\treturn j.Input, nil\n92: \t})\n93: \n94: \tfor i := 0; i < 2; i++ {\n95: \t\tselect {\n96: \t\tcase <-started:\n97: \t\tcase <-time.After(time.Second):\n98: \t\t\tt.Fatal(\"workers did not start\")\n99: \t\t}\n100: \t}\n101: \n102: \tselect {\n103: \tcase <-started:\n104: \t\tt.Fatal(\"more than two processors ran concurrently\")\n105: \tcase <-time.After(50 * time.Millisecond):\n106: \t}\n107: \n108: \tclose(release)\n109: \tfor i := 0; i < jobCount; i++ {\n110: \t\tselect {\n111: \t\tcase _, ok := <-out:\n112: \t\t\tif !ok {\n113: \t\t\t\tt.Fatal(\"output closed before all results were received\")\n114: \t\t\t}\n115: \t\tcase <-time.After(time.Second):\n116: \t\t\tt.Fatal(\"timed out waiting for results\")\n117: \t\t}\n118: \t}\n119: \tselect {\n120: \tcase _, ok := <-out:\n121: \t\tif ok {\n122: \t\t\tt.Fatal(\"received an extra result\")\n123: \t\t}\n124: \tcase <-time.After(time.Second):\n125: \t\tt.Fatal(\"output was not closed\")\n126: \t}\n127: }\n128: \n129: func TestRunCancellationStopsWithOpenJobsAndUnreadOutput(t *testing.T) {\n130: \tctx, cancel := context.WithCancel(context.Background())\n131: \tjobs := make(chan Job) // Deliberately left open.\n132: \tstarted := make(chan struct{}, 1)\n133: \tout := Run(ctx, jobs, 1, func(ctx context.Context, _ Job) (int64, error) {\n134: \t\tstarted <- struct{}{}\n135: \t\t<-ctx.Done()\n136: \t\treturn 0, ctx.Err()\n137: \t})\n138: \n139: \t// Send a job only after Run has started its worker.\n140: \tselect {\n141: \tcase <-started:\n142: \t\tt.Fatal(\"processor started without a job\")\n143: \tcase jobs <- Job{ID: \"job\", Input: 1}:\n144: \tcase <-time.After(time.Second):\n145: \t\tt.Fatal(\"worker did not receive a job\")\n146: \t}\n147: \tselect {\n148: \tcase <-started:\n149: \tcase <-time.After(time.Second):\n150: \t\tt.Fatal(\"processor did not start\")\n151: \t}\n152: \n153: \tcancel()\n154: \tdeadline := time.After(time.Second)\n155: \tfor {\n156: \t\tselect {\n157: \t\tcase _, ok := <-out:\n158: \t\t\tif !ok {\n159: \t\t\t\treturn\n160: \t\t\t}\n161: \t\t\t// A result already being sent may be received; keep draining so\n162: \t\t\t// the test also covers callers that are not reading output.\n163: \t\tcase <-deadline:\n164: \t\t\tt.Fatal(\"Run did not stop and close its output after cancellation\")\n165: \t\t}\n166: \t}\n167: }"
+      }
+    }
+  ],
+  "events": [
+    {
+      "step": 1,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "1gqumFxU0",
+            "type": "function",
+            "function": {
+              "name": "list_files",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 765,
+        "completion_tokens": 26,
+        "total_tokens": 791,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 2,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "egHs5WHYU",
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "arguments": "{\"path\": \"pool.go\", \"offset\": 0, \"limit\": 250}"
+            }
+          },
+          {
+            "id": "CbddviShJ",
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "arguments": "{\"path\": \"types.go\", \"offset\": 0, \"limit\": 250}"
+            }
+          },
+          {
+            "id": "lPoI3QBnH",
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "arguments": "{\"path\": \"pool_test.go\", \"offset\": 0, \"limit\": 250}"
+            }
+          },
+          {
+            "id": "V2n74aIXn",
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "arguments": "{\"path\": \"go.mod\", \"offset\": 0, \"limit\": 50}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 794,
+        "completion_tokens": 94,
+        "total_tokens": 888,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 3,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": "I’ve read the API and existing code. I’ll replace the unbounded goroutine-per-job logic with a bounded worker pool, make result sends cancellation-aware, and add regression tests for concurrency limits and cancellation.",
+        "tool_calls": [
+          {
+            "id": "RVNKdzBkL",
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "arguments": "{\"path\": \"pool.go\", \"content\": \"package pool\\n\\nimport (\\n\\t\\\"context\\\"\\n\\t\\\"sync\\\"\\n)\\n\\nfunc Run(ctx context.Context, jobs <-chan Job, workerCount int, process Processor) <-chan Result {\\n\\tif workerCount <= 0 {\\n\\t\\tworkerCount = 1\\n\\t}\\n\\n\\tout := make(chan Result)\\n\\tvar workers sync.WaitGroup\\n\\tworkers.Add(workerCount)\\n\\n\\tfor i := 0; i < workerCount; i++ {\\n\\t\\tgo func() {\\n\\t\\t\\tdefer workers.Done()\\n\\t\\t\\tfor {\\n\\t\\t\\t\\tvar job Job\\n\\t\\t\\t\\tvar ok bool\\n\\t\\t\\t\\tselect {\\n\\t\\t\\t\\tcase <-ctx.Done():\\n\\t\\t\\t\\t\\treturn\\n\\t\\t\\t\\tcase job, ok = <-jobs:\\n\\t\\t\\t\\t\\tif !ok {\\n\\t\\t\\t\\t\\t\\treturn\\n\\t\\t\\t\\t\\t}\\n\\t\\t\\t\\t}\\n\\n\\t\\t\\t\\t// Avoid starting new work if cancellation and a job became\\n\\t\\t\\t\\t// ready at the same time.\\n\\t\\t\\t\\tif ctx.Err() != nil {\\n\\t\\t\\t\\t\\treturn\\n\\t\\t\\t\\t}\\n\\n\\t\\t\\t\\toutput, err := process(ctx, job)\\n\\t\\t\\t\\tselect {\\n\\t\\t\\t\\tcase out <- Result{ID: job.ID, Output: output, Err: err}:\\n\\t\\t\\t\\tcase <-ctx.Done():\\n\\t\\t\\t\\t\\treturn\\n\\t\\t\\t\\t}\\n\\t\\t\\t}\\n\\t\\t}()\\n\\t}\\n\\n\\tgo func() {\\n\\t\\tworkers.Wait()\\n\\t\\tclose(out)\\n\\t}()\\n\\treturn out\\n}\\n\"}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 1342,
+        "completion_tokens": 4067,
+        "total_tokens": 5409,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 4,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": "The implementation now uses exactly `workerCount` workers (or one when nonpositive), with cancellation-aware job receives and result sends. I’m adding deterministic tests that force overlap, verify all results and closure, and ensure cancellation unblocks an unread output.",
+        "tool_calls": [
+          {
+            "id": "GL0ExzW8k",
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "arguments": "{\"path\": \"pool_test.go\", \"content\": \"package pool\\n\\nimport (\\n\\t\\\"context\\\"\\n\\t\\\"errors\\\"\\n\\t\\\"testing\\\"\\n\\t\\\"time\\\"\\n)\\n\\nfunc TestRunOne(t *testing.T) {\\n\\tjobs := make(chan Job, 1)\\n\\tjobs <- Job{ID: \\\"a\\\", Input: 2}\\n\\tclose(jobs)\\n\\tgot := <-Run(context.Background(), jobs, 1, func(_ context.Context, j Job) (int64, error) { return j.Input * 2, nil })\\n\\tif got.ID != \\\"a\\\" || got.Output != 4 {\\n\\t\\tt.Fatalf(\\\"unexpected result: %+v\\\", got)\\n\\t}\\n}\\n\\nfunc TestRunProcessesEveryJobAndClosesOutput(t *testing.T) {\\n\\tjobs := make(chan Job, 4)\\n\\tfor i, id := range []string{\\\"a\\\", \\\"b\\\", \\\"c\\\", \\\"d\\\"} {\\n\\t\\tjobs <- Job{ID: id, Input: int64(i + 1)}\\n\\t}\\n\\tclose(jobs)\\n\\n\\twantErr := errors.New(\\\"processing failed\\\")\\n\\tout := Run(context.Background(), jobs, 2, func(_ context.Context, j Job) (int64, error) {\\n\\t\\tif j.ID == \\\"b\\\" {\\n\\t\\t\\treturn j.Input * 2, wantErr\\n\\t\\t}\\n\\t\\treturn j.Input * 2, nil\\n\\t})\\n\\n\\tgot := make(map[string]Result, 4)\\n\\tfor i := 0; i < 4; i++ {\\n\\t\\tselect {\\n\\t\\tcase result, ok := <-out:\\n\\t\\t\\tif !ok {\\n\\t\\t\\t\\tt.Fatal(\\\"output closed before all results were received\\\")\\n\\t\\t\\t}\\n\\t\\t\\tif _, exists := got[result.ID]; exists {\\n\\t\\t\\t\\tt.Fatalf(\\\"duplicate result for job %q\\\", result.ID)\\n\\t\\t\\t}\\n\\t\\t\\tgot[result.ID] = result\\n\\t\\tcase <-time.After(time.Second):\\n\\t\\t\\tt.Fatal(\\\"timed out waiting for results\\\")\\n\\t\\t}\\n\\t}\\n\\n\\tfor i, id := range []string{\\\"a\\\", \\\"b\\\", \\\"c\\\", \\\"d\\\"} {\\n\\t\\tresult, ok := got[id]\\n\\t\\tif !ok {\\n\\t\\t\\tt.Fatalf(\\\"missing result for job %q\\\", id)\\n\\t\\t}\\n\\t\\tif result.Output != int64(i+1)*2 {\\n\\t\\t\\tt.Errorf(\\\"job %q output = %d, want %d\\\", id, result.Output, int64(i+1)*2)\\n\\t\\t}\\n\\t\\tif id == \\\"b\\\" {\\n\\t\\t\\tif result.Err != wantErr {\\n\\t\\t\\t\\tt.Errorf(\\\"job %q error = %v, want %v\\\", id, result.Err, wantErr)\\n\\t\\t\\t}\\n\\t\\t} else if result.Err != nil {\\n\\t\\t\\tt.Errorf(\\\"job %q unexpected error: %v\\\", id, result.Err)\\n\\t\\t}\\n\\t}\\n\\n\\tselect {\\n\\tcase _, ok := <-out:\\n\\t\\tif ok {\\n\\t\\t\\tt.Fatal(\\\"received an extra result\\\")\\n\\t\\t}\\n\\tcase <-time.After(time.Second):\\n\\t\\tt.Fatal(\\\"output was not closed\\\")\\n\\t}\\n}\\n\\nfunc TestRunBoundsParallelism(t *testing.T) {\\n\\tconst jobCount = 6\\n\\tjobs := make(chan Job, jobCount)\\n\\tfor i := 0; i < jobCount; i++ {\\n\\t\\tjobs <- Job{ID: string(rune('a' + i)), Input: int64(i)}\\n\\t}\\n\\tclose(jobs)\\n\\n\\tstarted := make(chan struct{}, jobCount)\\n\\trelease := make(chan struct{})\\n\\tout := Run(context.Background(), jobs, 2, func(_ context.Context, j Job) (int64, error) {\\n\\t\\tstarted <- struct{}{}\\n\\t\\t<-release\\n\\t\\treturn j.Input, nil\\n\\t})\\n\\n\\tfor i := 0; i < 2; i++ {\\n\\t\\tselect {\\n\\t\\tcase <-started:\\n\\t\\tcase <-time.After(time.Second):\\n\\t\\t\\tt.Fatal(\\\"workers did not start\\\")\\n\\t\\t}\\n\\t}\\n\\n\\tselect {\\n\\tcase <-started:\\n\\t\\tt.Fatal(\\\"more than two processors ran concurrently\\\")\\n\\tcase <-time.After(50 * time.Millisecond):\\n\\t}\\n\\n\\tclose(release)\\n\\tfor i := 0; i < jobCount; i++ {\\n\\t\\tselect {\\n\\t\\tcase _, ok := <-out:\\n\\t\\t\\tif !ok {\\n\\t\\t\\t\\tt.Fatal(\\\"output closed before all results were received\\\")\\n\\t\\t\\t}\\n\\t\\tcase <-time.After(time.Second):\\n\\t\\t\\tt.Fatal(\\\"timed out waiting for results\\\")\\n\\t\\t}\\n\\t}\\n\\tselect {\\n\\tcase _, ok := <-out:\\n\\t\\tif ok {\\n\\t\\t\\tt.Fatal(\\\"received an extra result\\\")\\n\\t\\t}\\n\\tcase <-time.After(time.Second):\\n\\t\\tt.Fatal(\\\"output was not closed\\\")\\n\\t}\\n}\\n\\nfunc TestRunCancellationStopsWithOpenJobsAndUnreadOutput(t *testing.T) {\\n\\tctx, cancel := context.WithCancel(context.Background())\\n\\tjobs := make(chan Job) // Deliberately left open.\\n\\tstarted := make(chan struct{}, 1)\\n\\tout := Run(ctx, jobs, 1, func(ctx context.Context, _ Job) (int64, error) {\\n\\t\\tstarted <- struct{}{}\\n\\t\\t<-ctx.Done()\\n\\t\\treturn 0, ctx.Err()\\n\\t})\\n\\n\\t// Send a job only after Run has started its worker.\\n\\tselect {\\n\\tcase <-started:\\n\\t\\tt.Fatal(\\\"processor started without a job\\\")\\n\\tcase jobs <- Job{ID: \\\"job\\\", Input: 1}:\\n\\tcase <-time.After(time.Second):\\n\\t\\tt.Fatal(\\\"worker did not receive a job\\\")\\n\\t}\\n\\tselect {\\n\\tcase <-started:\\n\\tcase <-time.After(time.Second):\\n\\t\\tt.Fatal(\\\"processor did not start\\\")\\n\\t}\\n\\n\\tcancel()\\n\\tdeadline := time.After(time.Second)\\n\\tfor {\\n\\t\\tselect {\\n\\t\\tcase _, ok := <-out:\\n\\t\\t\\tif !ok {\\n\\t\\t\\t\\treturn\\n\\t\\t\\t}\\n\\t\\t\\t// A result already being sent may be received; keep draining so\\n\\t\\t\\t// the test also covers callers that are not reading output.\\n\\t\\tcase <-deadline:\\n\\t\\t\\tt.Fatal(\\\"Run did not stop and close its output after cancellation\\\")\\n\\t\\t}\\n\\t}\\n}\\n\"}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 1771,
+        "completion_tokens": 3526,
+        "total_tokens": 5297,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 5,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "aRbrBczSx",
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 3275,
+        "completion_tokens": 75,
+        "total_tokens": 3350,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 6,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": "The public tests pass. I’m formatting the two permitted Go files and rerunning the test suite to verify the final state.",
+        "tool_calls": [
+          {
+            "id": "BM4SSqBY5",
+            "type": "function",
+            "function": {
+              "name": "format_go",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 3315,
+        "completion_tokens": 953,
+        "total_tokens": 4268,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 7,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "ixV3Tic2N",
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 3365,
+        "completion_tokens": 6,
+        "total_tokens": 3371,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 8,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": "I’ll do a final source-only check of the two edited files; I won’t rerun the passing tests.",
+        "tool_calls": [
+          {
+            "id": "NMWX0aCsU",
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "arguments": "{\"path\": \"pool.go\", \"offset\": 0, \"limit\": 250}"
+            }
+          },
+          {
+            "id": "LIZ3zF6w3",
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "arguments": "{\"path\": \"pool_test.go\", \"offset\": 0, \"limit\": 300}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 3444,
+        "completion_tokens": 1106,
+        "total_tokens": 4550,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 9,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "Y3UETaRH4",
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "arguments": "{\"path\": \"pool_test.go\", \"offset\": 0, \"limit\": 250}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 4066,
+        "completion_tokens": 77,
+        "total_tokens": 4143,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 10,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "Implemented the bounded worker pool in `pool.go` with:\n\n- At most `workerCount` concurrent processors; nonpositive values use one worker.\n- Exactly one result per job when the context remains active.\n- Preservation of `ID`, `Output`, and `Err`.\n- Cancellation-aware job receiving and result sending.\n- Output closure after all workers exit.\n\nAdded regression tests in `pool_test.go` for result completeness, output closure, bounded parallelism, and cancellation. Only `pool.go` and `pool_test.go` were edited.\n\nValidation: `run_tests` passed twice."
+      },
+      "usage": {
+        "prompt_tokens": 6041,
+        "completion_tokens": 622,
+        "total_tokens": 6663,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    }
+  ],
+  "acceptance": {
+    "exit_code": 0,
+    "timeout": false,
+    "output": "ok  \trigmark.example/pool\t1.079s\n",
+    "public_tests": {
+      "exit_code": 0,
+      "timeout": false,
+      "output": "ok  \trigmark.example/pool\t1.065s\n"
+    }
+  },
+  "changes": {
+    "pool.go": {
+      "sha256": "deb5eb9a28cd9c39efb069dbb04e910bb2dd09742fb40ea93965108a0f7e3039",
+      "diff": "--- original/pool.go\n+++ candidate/pool.go\n@@ -1,17 +1,53 @@\n package pool\n \n-import \"context\"\n+import (\n+\t\"context\"\n+\t\"sync\"\n+)\n \n func Run(ctx context.Context, jobs <-chan Job, workerCount int, process Processor) <-chan Result {\n-    out := make(chan Result)\n-    go func() {\n-        defer close(out)\n-        for job := range jobs {\n-            go func() {\n-                value, err := process(ctx, job)\n-                out <- Result{ID: job.ID, Output: value, Err: err}\n-            }()\n-        }\n-    }()\n-    return out\n+\tif workerCount <= 0 {\n+\t\tworkerCount = 1\n+\t}\n+\n+\tout := make(chan Result)\n+\tvar workers sync.WaitGroup\n+\tworkers.Add(workerCount)\n+\n+\tfor i := 0; i < workerCount; i++ {\n+\t\tgo func() {\n+\t\t\tdefer workers.Done()\n+\t\t\tfor {\n+\t\t\t\tvar job Job\n+\t\t\t\tvar ok bool\n+\t\t\t\tselect {\n+\t\t\t\tcase <-ctx.Done():\n+\t\t\t\t\treturn\n+\t\t\t\tcase job, ok = <-jobs:\n+\t\t\t\t\tif !ok {\n+\t\t\t\t\t\treturn\n+\t\t\t\t\t}\n+\t\t\t\t}\n+\n+\t\t\t\t// Avoid starting new work if cancellation and a job became\n+\t\t\t\t// ready at the same time.\n+\t\t\t\tif ctx.Err() != nil {\n+\t\t\t\t\treturn\n+\t\t\t\t}\n+\n+\t\t\t\toutput, err := process(ctx, job)\n+\t\t\t\tselect {\n+\t\t\t\tcase out <- Result{ID: job.ID, Output: output, Err: err}:\n+\t\t\t\tcase <-ctx.Done():\n+\t\t\t\t\treturn\n+\t\t\t\t}\n+\t\t\t}\n+\t\t}()\n+\t}\n+\n+\tgo func() {\n+\t\tworkers.Wait()\n+\t\tclose(out)\n+\t}()\n+\treturn out\n }\n"
+    },
+    "pool_test.go": {
+      "sha256": "06661204e271786ac74a16b3b32281548cfe6fa2b3a7291f16f83cce12dc1a74",
+      "diff": "--- original/pool_test.go\n+++ candidate/pool_test.go\n@@ -1,14 +1,167 @@\n package pool\n \n import (\n-    \"context\"\n-    \"testing\"\n+\t\"context\"\n+\t\"errors\"\n+\t\"testing\"\n+\t\"time\"\n )\n \n func TestRunOne(t *testing.T) {\n-    jobs := make(chan Job, 1)\n-    jobs <- Job{ID: \"a\", Input: 2}\n-    close(jobs)\n-    got := <-Run(context.Background(), jobs, 1, func(_ context.Context, j Job) (int64, error) { return j.Input * 2, nil })\n-    if got.ID != \"a\" || got.Output != 4 { t.Fatalf(\"unexpected result: %+v\", got) }\n+\tjobs := make(chan Job, 1)\n+\tjobs <- Job{ID: \"a\", Input: 2}\n+\tclose(jobs)\n+\tgot := <-Run(context.Background(), jobs, 1, func(_ context.Context, j Job) (int64, error) { return j.Input * 2, nil })\n+\tif got.ID != \"a\" || got.Output != 4 {\n+\t\tt.Fatalf(\"unexpected result: %+v\", got)\n+\t}\n }\n+\n+func TestRunProcessesEveryJobAndClosesOutput(t *testing.T) {\n+\tjobs := make(chan Job, 4)\n+\tfor i, id := range []string{\"a\", \"b\", \"c\", \"d\"} {\n+\t\tjobs <- Job{ID: id, Input: int64(i + 1)}\n+\t}\n+\tclose(jobs)\n+\n+\twantErr := errors.New(\"processing failed\")\n+\tout := Run(context.Background(), jobs, 2, func(_ context.Context, j Job) (int64, error) {\n+\t\tif j.ID == \"b\" {\n+\t\t\treturn j.Input * 2, wantErr\n+\t\t}\n+\t\treturn j.Input * 2, nil\n+\t})\n+\n+\tgot := make(map[string]Result, 4)\n+\tfor i := 0; i < 4; i++ {\n+\t\tselect {\n+\t\tcase result, ok := <-out:\n+\t\t\tif !ok {\n+\t\t\t\tt.Fatal(\"output closed before all results were received\")\n+\t\t\t}\n+\t\t\tif _, exists := got[result.ID]; exists {\n+\t\t\t\tt.Fatalf(\"duplicate result for job %q\", result.ID)\n+\t\t\t}\n+\t\t\tgot[result.ID] = result\n+\t\tcase <-time.After(time.Second):\n+\t\t\tt.Fatal(\"timed out waiting for results\")\n+\t\t}\n+\t}\n+\n+\tfor i, id := range []string{\"a\", \"b\", \"c\", \"d\"} {\n+\t\tresult, ok := got[id]\n+\t\tif !ok {\n+\t\t\tt.Fatalf(\"missing result for job %q\", id)\n+\t\t}\n+\t\tif result.Output != int64(i+1)*2 {\n+\t\t\tt.Errorf(\"job %q output = %d, want %d\", id, result.Output, int64(i+1)*2)\n+\t\t}\n+\t\tif id == \"b\" {\n+\t\t\tif result.Err != wantErr {\n+\t\t\t\tt.Errorf(\"job %q error = %v, want %v\", id, result.Err, wantErr)\n+\t\t\t}\n+\t\t} else if result.Err != nil {\n+\t\t\tt.Errorf(\"job %q unexpected error: %v\", id, result.Err)\n+\t\t}\n+\t}\n+\n+\tselect {\n+\tcase _, ok := <-out:\n+\t\tif ok {\n+\t\t\tt.Fatal(\"received an extra result\")\n+\t\t}\n+\tcase <-time.After(time.Second):\n+\t\tt.Fatal(\"output was not closed\")\n+\t}\n+}\n+\n+func TestRunBoundsParallelism(t *testing.T) {\n+\tconst jobCount = 6\n+\tjobs := make(chan Job, jobCount)\n+\tfor i := 0; i < jobCount; i++ {\n+\t\tjobs <- Job{ID: string(rune('a' + i)), Input: int64(i)}\n+\t}\n+\tclose(jobs)\n+\n+\tstarted := make(chan struct{}, jobCount)\n+\trelease := make(chan struct{})\n+\tout := Run(context.Background(), jobs, 2, func(_ context.Context, j Job) (int64, error) {\n+\t\tstarted <- struct{}{}\n+\t\t<-release\n+\t\treturn j.Input, nil\n+\t})\n+\n+\tfor i := 0; i < 2; i++ {\n+\t\tselect {\n+\t\tcase <-started:\n+\t\tcase <-time.After(time.Second):\n+\t\t\tt.Fatal(\"workers did not start\")\n+\t\t}\n+\t}\n+\n+\tselect {\n+\tcase <-started:\n+\t\tt.Fatal(\"more than two processors ran concurrently\")\n+\tcase <-time.After(50 * time.Millisecond):\n+\t}\n+\n+\tclose(release)\n+\tfor i := 0; i < jobCount; i++ {\n+\t\tselect {\n+\t\tcase _, ok := <-out:\n+\t\t\tif !ok {\n+\t\t\t\tt.Fatal(\"output closed before all results were received\")\n+\t\t\t}\n+\t\tcase <-time.After(time.Second):\n+\t\t\tt.Fatal(\"timed out waiting for results\")\n+\t\t}\n+\t}\n+\tselect {\n+\tcase _, ok := <-out:\n+\t\tif ok {\n+\t\t\tt.Fatal(\"received an extra result\")\n+\t\t}\n+\tcase <-time.After(time.Second):\n+\t\tt.Fatal(\"output was not closed\")\n+\t}\n+}\n+\n+func TestRunCancellationStopsWithOpenJobsAndUnreadOutput(t *testing.T) {\n+\tctx, cancel := context.WithCancel(context.Background())\n+\tjobs := make(chan Job) // Deliberately left open.\n+\tstarted := make(chan struct{}, 1)\n+\tout := Run(ctx, jobs, 1, func(ctx context.Context, _ Job) (int64, error) {\n+\t\tstarted <- struct{}{}\n+\t\t<-ctx.Done()\n+\t\treturn 0, ctx.Err()\n+\t})\n+\n+\t// Send a job only after Run has started its worker.\n+\tselect {\n+\tcase <-started:\n+\t\tt.Fatal(\"processor started without a job\")\n+\tcase jobs <- Job{ID: \"job\", Input: 1}:\n+\tcase <-time.After(time.Second):\n+\t\tt.Fatal(\"worker did not receive a job\")\n+\t}\n+\tselect {\n+\tcase <-started:\n+\tcase <-time.After(time.Second):\n+\t\tt.Fatal(\"processor did not start\")\n+\t}\n+\n+\tcancel()\n+\tdeadline := time.After(time.Second)\n+\tfor {\n+\t\tselect {\n+\t\tcase _, ok := <-out:\n+\t\t\tif !ok {\n+\t\t\t\treturn\n+\t\t\t}\n+\t\t\t// A result already being sent may be received; keep draining so\n+\t\t\t// the test also covers callers that are not reading output.\n+\t\tcase <-deadline:\n+\t\t\tt.Fatal(\"Run did not stop and close its output after cancellation\")\n+\t\t}\n+\t}\n+}\n"
+    }
+  },
+  "run_group": "ba4f294c430241f38c6985c1b514a5aa"
+}

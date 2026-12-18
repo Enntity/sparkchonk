@@ -5,7 +5,7 @@
 
 # SparkChonk
 
-**SparkChonk 0.1.1-rc.1** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [Benchmarks](results/0.1.0/README.md)
+**SparkChonk 0.1.1-rc.1** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench](results/0.1.1-rc.1/README.md) · [Leaderboard](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-011-rc1-rtx-spark-tp1)
 
 Run [Mistral 5 Nano Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
 with **text and vision on one Spark**. One command starts a local
@@ -13,11 +13,27 @@ OpenAI-compatible chat endpoint. Send a photo, compare two images or stream
 text from up to four independent requests. Everything runs on one GPU
 through [Atlas](https://github.com/Atlas-Inf/atlas).
 
-On an **RTX Spark N1X laptop**, a clean build described our orange cat,
-then handled **5,166 tok/s at 8K**, **5,084 tok/s at 32K** and
-**76.66 tok/s on a full prose memo** in the same process. These are uncached engine measurements
-in Spark mode. The [before and after runs](results/0.1.0/README.md)
-include a slower first 32K run, repeated trials and output hashes.
+On one **RTX Spark N1X laptop**, Nano passed **11/12 quality tasks**,
+**15/15 decode checks** and **24/24 two-hop retrieval queries** on
+[SparkModelBench](results/0.1.1-rc.1/CARD.md). The seven-lane run used
+Spark mode and four active lanes. The only failed task was statement
+redaction, which changed unrelated text in two hidden fixtures.
+
+| Workload | Median result |
+|---|---:|
+| Cold prefill, 8K / 32K | 4,858 / 4,900 tok/s |
+| Cold prefill, 64K / 128K / 256K | 4,664 / 3,882 / 2,729 tok/s |
+| Decode, code / prose / structured | 83.36 / 76.95 / 97.00 tok/s |
+| Simultaneous code requests, 4 / 8 | 153.07 / 152.52 aggregate tok/s |
+| Staggered four-stream field guide | 26.95 s wall time |
+| Prompt NLL, short / long | 1.50898 / 0.68544 nats per token |
+
+[The leaderboard entry](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-011-rc1-rtx-spark-tp1)
+scored **91.9 SparkIndex** at publication. This was the first Nano
+entry. Relative speed has no other Nano run to compare against.
+Both NLL tests ran, but the board marks the comparison incomplete
+because Nano has no frozen reference. [Full results and replay timings](results/0.1.1-rc.1/README.md)
+include actual retrieval lengths, all task receipts and reproduction steps.
 
 ## One model, two modes
 
@@ -152,6 +168,10 @@ for narrower experiments. Lowering `--prefill` reduces scratch space.
 
 ## Reproduce our numbers
 
+Follow the [seven-lane run instructions](results/0.1.1-rc.1/README.md#reproduce-the-run)
+to benchmark the release candidate over HTTP.
+The commands below cover the earlier engine and vision comparison.
+
 Stop the server before launching any standalone benchmark. From the
 prepared checkout run
 
@@ -165,7 +185,7 @@ RIGMARK_PROMPTS=/path/to/prompts.json ./start.sh prose
 RIGMARK_PROMPTS=/path/to/prompts.json RESIDENT=1 ./start.sh regression
 ```
 
-[Measurements, commands and hashes](results/0.1.0/README.md) cover
+[0.1.0 measurements, commands and hashes](results/0.1.0/README.md) cover
 uncached retrieval, full prose and visual checks. The throughput numbers
 are single-request engine rates. They include generated reasoning tokens.
 

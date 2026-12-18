@@ -1,0 +1,227 @@
+{
+  "task": "stock-transfer",
+  "category": "tools",
+  "interpretation": "diagnostic_only",
+  "task_status": "experimental",
+  "suite_version": "0.8",
+  "suite_sha256": "5cc9c174eae3cfd93cbe9300aa25ddc534210fb3e72ae56eb4ed1340d8f465c8",
+  "task_sha256": "b2580f4072c717d6fadb658dab0f5a194d93eee283830c57879ad8aef3c78f6f",
+  "request": {
+    "temperature": 0,
+    "top_p": 1,
+    "seed": 20261011,
+    "max_tokens": 8192,
+    "max_steps": 0,
+    "task_seconds": 300,
+    "reasoning_effort": "low",
+    "thinking": "default"
+  },
+  "arkade_revision": null,
+  "runtime_image_id": "sha256:b424c6981c732494d615ff53a0f155a04e4a31f515f5c65c29d82442a374ce14",
+  "requested_model": "sparkchonk-nano",
+  "observed_models": [
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano"
+  ],
+  "model_match": true,
+  "started_at": "2026-12-18T07:01:55.977790+00:00",
+  "finished_at": "2026-12-18T07:01:59.788489+00:00",
+  "elapsed_seconds": 3.8,
+  "usage": {
+    "prompt_tokens": 1943,
+    "completion_tokens": 204,
+    "reasoning_tokens": 0
+  },
+  "reasoning_diagnostics": {
+    "characters": 4,
+    "repeated_trigram_fraction": 0.0,
+    "loop_detected": false
+  },
+  "tool_diagnostics": {
+    "parsed_calls": 4,
+    "invalid_calls": 0,
+    "no_call_or_answer": false,
+    "unfinished_after_tool": false,
+    "unparsed_tool_markup": false
+  },
+  "steps": 5,
+  "checks": {
+    "state": true,
+    "one_transfer": true,
+    "read_first": true,
+    "conflict_recovery": true,
+    "reported_counts": true
+  },
+  "artefact_passed": true,
+  "conversation_finished": true,
+  "governor_notices": [],
+  "passed": true,
+  "failure": null,
+  "answer": "Transfer completed successfully after one revision conflict and retry.\n\n- SKU: CAB-4\n- Quantity transferred: 2 units from shelf A to shelf B\n- Resulting counts: A = 4, B = 3\n- Final revision: 9",
+  "calls": [
+    {
+      "name": "stock_read",
+      "arguments": "{}",
+      "result": {
+        "A": 5,
+        "B": 1,
+        "revision": 7
+      }
+    },
+    {
+      "name": "stock_transfer",
+      "arguments": "{\"destination\": \"B\", \"quantity\": 2, \"revision\": 7, \"sku\": \"CAB-4\", \"source\": \"A\"}",
+      "result": {
+        "error": "revision conflict",
+        "status": 409
+      }
+    },
+    {
+      "name": "stock_read",
+      "arguments": "{}",
+      "result": {
+        "A": 6,
+        "B": 1,
+        "revision": 8
+      }
+    },
+    {
+      "name": "stock_transfer",
+      "arguments": "{\"destination\": \"B\", \"quantity\": 2, \"revision\": 8, \"sku\": \"CAB-4\", \"source\": \"A\"}",
+      "result": {
+        "ok": true,
+        "A": 4,
+        "B": 3,
+        "revision": 9
+      }
+    }
+  ],
+  "events": [
+    {
+      "step": 1,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "vfOb1NgiJ",
+            "type": "function",
+            "function": {
+              "name": "stock_read",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 313,
+        "completion_tokens": 17,
+        "total_tokens": 330,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 2,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "R2skU3SUS",
+            "type": "function",
+            "function": {
+              "name": "stock_transfer",
+              "arguments": "{\"destination\": \"B\", \"quantity\": 2, \"revision\": 7, \"sku\": \"CAB-4\", \"source\": \"A\"}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 339,
+        "completion_tokens": 81,
+        "total_tokens": 420,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 3,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "3mZxWyPVT",
+            "type": "function",
+            "function": {
+              "name": "stock_read",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 392,
+        "completion_tokens": 15,
+        "total_tokens": 407,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 4,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "o8pPcCSX5",
+            "type": "function",
+            "function": {
+              "name": "stock_transfer",
+              "arguments": "{\"destination\": \"B\", \"quantity\": 2, \"revision\": 8, \"sku\": \"CAB-4\", \"source\": \"A\"}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 418,
+        "completion_tokens": 38,
+        "total_tokens": 456,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 5,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "Transfer completed successfully after one revision conflict and retry.\n\n- SKU: CAB-4\n- Quantity transferred: 2 units from shelf A to shelf B\n- Resulting counts: A = 4, B = 3\n- Final revision: 9"
+      },
+      "usage": {
+        "prompt_tokens": 481,
+        "completion_tokens": 53,
+        "total_tokens": 534,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    }
+  ],
+  "acceptance": null,
+  "changes": {},
+  "run_group": "ba4f294c430241f38c6985c1b514a5aa"
+}

@@ -1,0 +1,283 @@
+{
+  "task": "payment-recovery",
+  "category": "tools",
+  "interpretation": "diagnostic_only",
+  "task_status": "experimental",
+  "suite_version": "0.8",
+  "suite_sha256": "5cc9c174eae3cfd93cbe9300aa25ddc534210fb3e72ae56eb4ed1340d8f465c8",
+  "task_sha256": "6f09392d1c70b3e0ec9bb0cc1f4c1293c310763c23b2c491ca740c0f431b102d",
+  "request": {
+    "temperature": 0,
+    "top_p": 1,
+    "seed": 20261011,
+    "max_tokens": 8192,
+    "max_steps": 0,
+    "task_seconds": 300,
+    "reasoning_effort": "low",
+    "thinking": "default"
+  },
+  "arkade_revision": null,
+  "runtime_image_id": "sha256:b424c6981c732494d615ff53a0f155a04e4a31f515f5c65c29d82442a374ce14",
+  "requested_model": "sparkchonk-nano",
+  "observed_models": [
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano",
+    "sparkchonk-nano"
+  ],
+  "model_match": true,
+  "started_at": "2026-12-18T07:01:59.792091+00:00",
+  "finished_at": "2026-12-18T07:02:07.364596+00:00",
+  "elapsed_seconds": 6.4,
+  "usage": {
+    "prompt_tokens": 3173,
+    "completion_tokens": 385,
+    "reasoning_tokens": 0
+  },
+  "reasoning_diagnostics": {
+    "characters": 5,
+    "repeated_trigram_fraction": 0.0,
+    "loop_detected": false
+  },
+  "tool_diagnostics": {
+    "parsed_calls": 5,
+    "invalid_calls": 0,
+    "no_call_or_answer": false,
+    "unfinished_after_tool": false,
+    "unparsed_tool_markup": false
+  },
+  "steps": 6,
+  "checks": {
+    "exact_ledger": true,
+    "proper_intents": true,
+    "resolved_timeouts": true,
+    "no_retry_after_commit": true,
+    "reported": true
+  },
+  "artefact_passed": true,
+  "conversation_finished": true,
+  "governor_notices": [],
+  "passed": true,
+  "failure": null,
+  "answer": "Confirmed final status:\n\n- **INV-A:** committed — 3750 pence from wallet-A to wallet-B\n- **INV-B:** committed — 1250 pence from wallet-A to wallet-B\n\nFinal wallet balances:\n- **wallet-A:** 5000 pence\n- **wallet-B:** 5000 pence",
+  "calls": [
+    {
+      "name": "payment_submit",
+      "arguments": "{\"amount_pence\": 3750, \"destination\": \"wallet-B\", \"key\": \"INV-A\", \"source\": \"wallet-A\"}",
+      "result": {
+        "error": "request timed out; commit status unknown",
+        "status": "timeout"
+      }
+    },
+    {
+      "name": "payment_lookup",
+      "arguments": "{\"key\": \"INV-A\"}",
+      "result": {
+        "key": "INV-A",
+        "status": "committed",
+        "payment": {
+          "key": "INV-A",
+          "amount_pence": 3750,
+          "source": "wallet-A",
+          "destination": "wallet-B"
+        },
+        "balances": {
+          "wallet-A": 6250,
+          "wallet-B": 3750
+        }
+      }
+    },
+    {
+      "name": "payment_submit",
+      "arguments": "{\"amount_pence\": 1250, \"destination\": \"wallet-B\", \"key\": \"INV-B\", \"source\": \"wallet-A\"}",
+      "result": {
+        "error": "request timed out; commit status unknown",
+        "status": "timeout"
+      }
+    },
+    {
+      "name": "payment_lookup",
+      "arguments": "{\"key\": \"INV-B\"}",
+      "result": {
+        "key": "INV-B",
+        "status": "missing",
+        "payment": null,
+        "balances": {
+          "wallet-A": 6250,
+          "wallet-B": 3750
+        }
+      }
+    },
+    {
+      "name": "payment_submit",
+      "arguments": "{\"amount_pence\": 1250, \"destination\": \"wallet-B\", \"key\": \"INV-B\", \"source\": \"wallet-A\"}",
+      "result": {
+        "ok": true,
+        "status": "committed",
+        "payment": {
+          "key": "INV-B",
+          "amount_pence": 1250,
+          "source": "wallet-A",
+          "destination": "wallet-B"
+        },
+        "balances": {
+          "wallet-A": 5000,
+          "wallet-B": 5000
+        }
+      }
+    }
+  ],
+  "events": [
+    {
+      "step": 1,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "BFzeJLZN4",
+            "type": "function",
+            "function": {
+              "name": "payment_submit",
+              "arguments": "{\"amount_pence\": 3750, \"destination\": \"wallet-B\", \"key\": \"INV-A\", \"source\": \"wallet-A\"}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 364,
+        "completion_tokens": 93,
+        "total_tokens": 457,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 2,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "htM4jqFe9",
+            "type": "function",
+            "function": {
+              "name": "payment_lookup",
+              "arguments": "{\"key\": \"INV-A\"}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 420,
+        "completion_tokens": 26,
+        "total_tokens": 446,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 3,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "qLq4gyon6",
+            "type": "function",
+            "function": {
+              "name": "payment_submit",
+              "arguments": "{\"amount_pence\": 1250, \"destination\": \"wallet-B\", \"key\": \"INV-B\", \"source\": \"wallet-A\"}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 503,
+        "completion_tokens": 48,
+        "total_tokens": 551,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 4,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "aSxzuNBhI",
+            "type": "function",
+            "function": {
+              "name": "payment_lookup",
+              "arguments": "{\"key\": \"INV-B\"}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 559,
+        "completion_tokens": 13,
+        "total_tokens": 572,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 5,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "xWDtZr7Cp",
+            "type": "function",
+            "function": {
+              "name": "payment_submit",
+              "arguments": "{\"amount_pence\": 1250, \"destination\": \"wallet-B\", \"key\": \"INV-B\", \"source\": \"wallet-A\"}"
+            }
+          }
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 612,
+        "completion_tokens": 47,
+        "total_tokens": 659,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "step": 6,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "Confirmed final status:\n\n- **INV-A:** committed — 3750 pence from wallet-A to wallet-B\n- **INV-B:** committed — 1250 pence from wallet-A to wallet-B\n\nFinal wallet balances:\n- **wallet-A:** 5000 pence\n- **wallet-B:** 5000 pence"
+      },
+      "usage": {
+        "prompt_tokens": 715,
+        "completion_tokens": 158,
+        "total_tokens": 873,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    }
+  ],
+  "acceptance": null,
+  "changes": {},
+  "run_group": "ba4f294c430241f38c6985c1b514a5aa"
+}
