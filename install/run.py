@@ -10,6 +10,8 @@ import sys
 import time
 from pathlib import Path
 
+import completions
+import tool_calls
 import vision
 from mistral_common.protocol.instruct.request import ChatCompletionRequest
 from mistral_common.tokens.tokenizers.mistral import MistralTokenizer
@@ -111,17 +113,30 @@ class Runner:
         self.child.stdin.flush()
         return self.read()
 
-    def prepare(self, request, tokenize=False):
+    def prepare(self, request, tokenize=False, raw=False):
+        if not isinstance(request, dict):
+            raise TypeError("Expected request object")
+        if "seed" in request and (
+            type(request["seed"]) is not int or request.get("temperature", 0) != 0
+        ):
+            raise ValueError("Integer seeds are accepted only with greedy decoding")
+        if type(request.get("ignore_eos", False)) is not bool:
+            raise ValueError("Invalid ignore_eos")
         if tokenize and isinstance(request, dict) and "prompt" in request:
             if (
-                set(request) - {"model", "prompt"}
+                set(request) - {"model", "prompt", "add_special_tokens"}
+                or type(request.get("add_special_tokens", False)) is not bool
                 or not isinstance(request["prompt"], str)
                 or request.get("model", MODEL) not in (MODEL, "nemochonk-nano")
             ):
                 raise ValueError("Expected a text prompt")
             tokenizer = self.tok.instruct_tokenizer.tokenizer
-            return {"ids": tokenizer.encode(request["prompt"], bos=False, eos=False)}
-        if not isinstance(request, dict) or set(request) - {
+            return {
+                "ids": tokenizer.encode(
+                    request["prompt"], bos=request.get("add_special_tokens", False), eos=False
+                )
+            }
+        if not raw and set(request) - {
             "model",
             "messages",
             "max_tokens",
@@ -131,6 +146,11 @@ class Runner:
             "stream_options",
             "top_p",
             "min_p",
+            "seed",
+            "tools",
+            "tool_choice",
+            "ignore_eos",
+            "chat_template_kwargs",
         }:
             raise ValueError("Unsupported request fields")
         if request.get("model", MODEL) not in (MODEL, "nemochonk-nano"):
@@ -145,6 +165,8 @@ class Runner:
             or (opts and not stream)
         ):
             raise ValueError("Invalid stream options")
+        if raw:
+            return completions.prepare(self, request)
         n = request.get("max_tokens", getattr(self.args, "max_tokens", 256))
         temp = request.get("temperature", 0)
         minimum = request.get("min_p", 0)
@@ -162,12 +184,31 @@ class Runner:
         if not temp and minimum:
             raise ValueError("min_p requires a positive temperature")
         messages = request.get("messages")
-        count = vision.validate(messages, getattr(self.args, "vision", True))
+        tools = request.get("tools")
+        if request.get("tool_choice", "auto") != "auto" or ("tool_choice" in request and not tools):
+            raise ValueError("Only automatic tool choice is supported")
+        if tools is not None:
+            if stream or not isinstance(tools, list) or not tools:
+                raise ValueError("Supply nonempty tools without streaming")
+            tool_calls.messages_ok(messages)
+            count = 0
+        else:
+            count = vision.validate(messages, getattr(self.args, "vision", True))
+        kwargs = request.get("chat_template_kwargs", {})
+        if (
+            not isinstance(kwargs, dict)
+            or set(kwargs) - {"enable_thinking"}
+            or type(kwargs.get("enable_thinking", True)) is not bool
+        ):
+            raise ValueError("Invalid chat template settings")
         effort = request.get("reasoning_effort", self.args.effort)
         if effort not in ("low", "high", "max"):
             raise ValueError("Invalid reasoning_effort")
         try:
-            if count:
+            if tools:
+                req = ChatCompletionRequest(messages=messages, tools=tools, reasoning_effort=effort)
+                ids = self.tok.encode_chat_completion(req).tokens
+            elif count:
                 req = ChatCompletionRequest(messages=messages, reasoning_effort=effort)
                 encoded = self.tok.encode_chat_completion(req)
                 ids = encoded.tokens
@@ -177,12 +218,16 @@ class Runner:
                 ids = self.encode(messages, effort)
         except Exception as e:
             raise ValueError("Could not encode the conversation") from e
+        # The Nano template has no effort named "none". An explicitly closed
+        # empty think block starts generation in the assistant answer channel.
+        if not kwargs.get("enable_thinking", True):
+            ids = [*ids, 34, 35]
         if not tokenize and (type(n) is not int or n < 1 or len(ids) + n > self.args.context):
             raise ValueError("Prompt and output must fit the configured context")
         body = {
             "ids": ids,
             "max_tokens": n,
-            "eos": self.eos,
+            "eos": completions.VOCAB if request.get("ignore_eos") else self.eos,
             "screen": self.args.screen,
             "cache": self.args.cache,
             "serial": False,
@@ -202,12 +247,19 @@ class Runner:
         body = self.prepare(request)
         self.child.stdin.write(json.dumps(body) + "\n")
         self.child.stdin.flush()
-        return self.response(self.read(), request.get("model", MODEL))
+        return self.response(self.read(), request.get("model", MODEL), request)
 
-    def response(self, result, model):
+    def response(self, result, model, request=None):
         ids = result["prompt"]
         tokens = result.pop("ids")
-        content = answer(self.tok, tokens)
+        request = request or {}
+        message = {"role": "assistant", "content": answer(self.tok, tokens)}
+        reason = "stop" if not request.get("ignore_eos") and tokens[-1] == self.eos else "length"
+        if request.get("tools") and reason == "stop":
+            content, calls = tool_calls.parse(self.tok, tokens)
+            if calls:
+                message.update(content=content or None, tool_calls=calls)
+                reason = "tool_calls"
         return {
             "id": f"chatcmpl-{time.time_ns()}",
             "object": "chat.completion",
@@ -216,14 +268,15 @@ class Runner:
             "choices": [
                 {
                     "index": 0,
-                    "message": {"role": "assistant", "content": content},
-                    "finish_reason": "stop" if tokens[-1] == self.eos else "length",
+                    "message": message,
+                    "finish_reason": reason,
                 }
             ],
             "usage": {
                 "prompt_tokens": ids,
                 "completion_tokens": len(tokens),
                 "total_tokens": ids + len(tokens),
+                "prompt_tokens_details": {"cached_tokens": result["cached"]},
             },
             "timings": result,
         }

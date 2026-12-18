@@ -9,6 +9,8 @@ import time
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import completions
+
 
 @dataclass
 class Job:
@@ -44,7 +46,14 @@ class Dispatch:
                     break
                 group.append(job)
             try:
-                self.execute(group)
+                # The raw completion and scoring paths have no draft state.
+                if len(group) > 1 and any(
+                    item.body.get("cache") or item.body.get("logprobs") for item in group
+                ):
+                    for item in group:
+                        self.execute([item])
+                else:
+                    self.execute(group)
             except Exception as exc:  # noqa: BLE001 - every waiter must be unblocked
                 for job in group:
                     job.events.put(exc)
@@ -73,7 +82,7 @@ class Dispatch:
             j.events.put(row)
 
 
-def pieces(tokenizer, eos, events, limit):
+def pieces(tokenizer, eos, events, limit, raw=False):
     """Emit complete Unicode from Tekken byte tokens. Never mix thought and answer."""
     decoder = codecs.getincrementaldecoder("utf8")("replace")
     field_name = "content"
@@ -89,8 +98,8 @@ def pieces(tokenizer, eos, events, limit):
         for token in part:
             seen += 1
             final = token == eos or seen == limit
-            control = token in (34, 35)
-            data = b"" if control or token == eos else tokenizer.id_to_byte_piece(token)
+            control = not raw and token in (34, 35)
+            data = b"" if control or token in (eos, 2) else tokenizer.id_to_byte_piece(token)
             text = decoder.decode(data, final=control or final)
             if text:
                 yield {field_name: text}, seen, None
@@ -133,7 +142,7 @@ class Handler(BaseHTTPRequestHandler):
             self.server.slots.release()
 
     def handle_request(self):
-        if self.path not in ("/v1/chat/completions", "/tokenize"):
+        if self.path not in ("/v1/chat/completions", "/v1/completions", "/tokenize"):
             return self.send(404, {})
         r = self.server.runner
         try:
@@ -141,7 +150,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 8388608:
                 raise ValueError("Expected a JSON request up to 8 MiB")
             req = json.loads(self.rfile.read(size))
-            body = r.prepare(req, tokenize=self.path == "/tokenize")
+            raw = self.path == "/v1/completions"
+            body = r.prepare(req, tokenize=self.path == "/tokenize", raw=raw)
             if self.path == "/tokenize":
                 return self.send(200, {"count": len(body["ids"]), "tokens": body["ids"]})
             job = Job(body)
@@ -154,7 +164,9 @@ class Handler(BaseHTTPRequestHandler):
             obj = job.events.get()
             if isinstance(obj, Exception):
                 return self.send(500, {"error": str(obj)})
-            return self.send(200, r.response(obj, req.get("model", r.model)))
+            if raw:
+                return self.send(200, completions.response(r, req, body, obj))
+            return self.send(200, r.response(obj, req.get("model", r.model), req))
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -174,24 +186,37 @@ class Handler(BaseHTTPRequestHandler):
 
     def stream(self, job, req):
         r = self.server.runner
+        raw = getattr(self, "path", "") == "/v1/completions"
         header = {
-            "id": f"chatcmpl-{time.time_ns()}",
-            "object": "chat.completion.chunk",
+            "id": ("cmpl-" if raw else "chatcmpl-") + str(time.time_ns()),
+            "object": "text_completion" if raw else "chat.completion.chunk",
             "created": int(time.time()),
             "model": req.get("model", r.model),
         }
 
         def send(delta, finish=None):
-            self.event(
-                dict(header, choices=[{"index": 0, "delta": delta, "finish_reason": finish}])
-            )
+            payload = {"text": delta.get("content", "")} if raw else {"delta": delta}
+            self.event(dict(header, choices=[{"index": 0, **payload, "finish_reason": finish}]))
 
-        send({"role": "assistant"})
+        if not raw:
+            send({"role": "assistant"})
         t = r.tok.instruct_tokenizer.tokenizer
-        for delta, count, finish in pieces(t, r.eos, job.events, job.body["max_tokens"]):
+        for delta, count, finish in pieces(
+            t, job.body.get("eos", r.eos), job.events, job.body["max_tokens"], raw
+        ):
             send(delta, finish)
         if req.get("stream_options", {}).get("include_usage"):
             n = len(job.body["ids"])
+            if raw:
+                receipt = job.events.get()
+                if isinstance(receipt, Exception):
+                    raise receipt
+                self.event(
+                    dict(header, choices=[], usage=completions.usage(n, count, receipt["cached"]))
+                )
+                self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.flush()
+                return
             self.event(
                 dict(
                     header,

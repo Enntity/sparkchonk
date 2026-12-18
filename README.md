@@ -5,7 +5,7 @@
 
 # SparkChonk
 
-**SparkChonk 0.1.0** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [Benchmarks](results/0.1.0/README.md)
+**SparkChonk 0.1.1-rc.1** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [Benchmarks](results/0.1.0/README.md)
 
 Run [Mistral 5 Nano Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
 with **text and vision on one Spark**. One command starts a local
@@ -114,13 +114,18 @@ Chat accepts text in system, user and assistant messages. A user message
 can contain ordered `text` and `image_url` parts. Send up to four inline
 PNG, JPEG or WebP data URLs per request, up to 16 megapixels per image,
 6 MiB total decoded file bytes and 8 MiB for the entire JSON request.
-Remote URLs, local file URLs, animation, video, audio and tool calls are
-unsupported. The CLI accepts repeated `--image` paths.
+Remote URLs, local file URLs, animation, video and audio are unsupported. The CLI accepts repeated `--image` paths.
 
 Greedy decoding is the default. Set `reasoning_effort` to `low`, `high`
 or `max`. The token budget includes reasoning. Streaming separates
 `reasoning` and `content` deltas. Increase `max_tokens` if the answer
 gets cut off during reasoning.
+
+## Completions and tools
+
+The RC adds raw token-ID completions, prompt logprobs and automatic
+function calls. See the [API details](docs/API.md). It accepts integer
+seeds for deterministic greedy requests. Tools run in the calling client.
 
 ## Strict and Spark modes
 
@@ -166,7 +171,7 @@ are single-request engine rates. They include generated reasoning tokens.
 
 ## The engine
 
-[Atlas source](https://github.com/Enntity/atlas/tree/a4087680b99d8fe1ac724e660e4244b4f05e0387/crates/spark-runtime/examples/nemochonk)
+[Atlas source](https://github.com/Enntity/atlas/tree/0e143154bbef734174f620f4f27ad1e9fd406294/crates/spark-runtime/examples/nemochonk)
 · [Architecture and container](docs/ENGINE.md) · [Pinned source](install/atlas-source.json)
 
 The Python front end runs Mistral Common and the loopback API. Rust and CUDA
