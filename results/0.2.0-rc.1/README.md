@@ -104,6 +104,17 @@ describes the memory policy. No DGX throughput is inferred from these runs.
 | 0.1.1-rc.1 | `c9e50e8b64c14de6decac93cb9c9b14a7712f7020624739627222df1fd18fcf2` |
 | 0.2.0-rc.1 | `0da17312b3a4d7a43684adf9dccb9d40ad1ae753129c00bb24de26750b233e32` |
 
+The timed binaries above came from the development checkout. We also
+fetched the public Atlas commit into a clean tree and verified the 43
+changed files against the tested source. Rebuilding with the default
+launcher produced a different executable SHA-256,
+`d4ad7e38b9805efbe6fb50ba72169f969ed480285efe29c7d8647a5cf79da026`.
+Of 207 CUDA modules, 204 matched byte for byte and the other three
+produced identical `cuobjdump -sass` output. The public rebuild passed
+31 native and 23 Python tests. The default service started with the
+1M profile and completed a streamed tool round trip. We did not repeat
+the speed trials on that second binary.
+
 From the tag with the launcher built and checkpoint verified, use an
 idle device. Point `RIGMARK_PROMPTS` at the pinned RigMark prompts file.
 
