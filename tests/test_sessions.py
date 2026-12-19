@@ -25,9 +25,11 @@ class TestSessions(unittest.TestCase):
 
     def test_auto(self):
         a = self.args()
-        self.assertEqual((a.context, a.lanes, a.prefill), (1048576, 4, 16384))
+        self.assertEqual((a.context, a.lanes, a.prefill), (1048576, 16, 16384))
         self.assertTrue(a.sessions and a.mtp)
-        self.assertEqual(a.session_slots, 8)
+        self.assertEqual(a.session_slots, 32)
+        b = self.args("--lanes", "32", "--session-slots", "64")
+        self.assertEqual((b.lanes, b.session_slots), (32, 64))
         with self.assertRaises(SystemExit):
             self.args("--session-slots", "2")
         self.assertFalse(self.args("--mode", "strict").sessions)

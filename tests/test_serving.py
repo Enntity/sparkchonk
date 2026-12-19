@@ -119,5 +119,20 @@ class TestServing(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 r.prepare(dict(q, **bad))
         r.args.screen = True
-        with self.assertRaises(ValueError):
-            r.prepare(q)
+        r.args.mtp = True
+        prepared = r.prepare(q)
+        self.assertEqual(prepared["sample"], [1, 0.005])
+        self.assertFalse(prepared["screen"] or prepared["mtp"])
+        seen = []
+        r.encode = lambda msgs, effort: (seen.append(msgs), [7, 8])[1]
+        r.prepare(
+            {
+                "messages": [
+                    {"role": "user", "content": "hi"},
+                    {"role": "assistant", "content": ""},
+                    {"role": "user", "content": "retry"},
+                ],
+                "max_tokens": 4,
+            }
+        )
+        self.assertEqual(seen[-1][1]["content"], " ")

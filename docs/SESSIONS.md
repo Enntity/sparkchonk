@@ -1,10 +1,12 @@
 # Coding sessions on one Spark
 
 The default Spark server takes prompts up to 1,048,576 tokens including
-requested output. It decodes up to four requests at once. Eight histories
-can stay resident if they fit the shared pool. Text sessions use the same
-NVFP4 projections, BF16 KV, candidate screening and native MTP verification
-as the single-request accelerated path.
+requested output. It decodes up to 16 requests at once (configurable up to 32
+lanes) and keeps up to 32 histories resident (configurable up to 64 slots) if
+they fit the shared pool. Text sessions use hybrid MXFP8 + MSE-NVFP4 + native
+W4A8/BF16-TC experts, BF16 KV, candidate screening with native MTP verification
+on greedy batches, and automatic multi-lane full-vocabulary GPU sampling when
+any request sets `temperature > 0`.
 
 ## Keep a conversation warm
 
@@ -84,7 +86,7 @@ To control sizing, stop the service and pass limits after `up`.
 The explicit pool limit must be a multiple of 16,384 covering at least
 one context. Automatic sizing may lower it to fit the device. Startup
 fails if even one full window cannot fit. The resident slot count can
-range from the active lane count to 32. Each extra slot uses about 81 MiB
+range from the active lane count to 64. Each extra slot uses about 81 MiB
 for recurrent state, rollback and a checkpoint before allocating KV.
 
 ## Optional NVMe overflow

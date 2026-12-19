@@ -10,14 +10,21 @@ pipes. Keep this interface private.
 ## Text
 
 The target alternates gated delta layers and sparse multi-query attention.
-The native implementation reuses the Atlas GLM tensor-core GEMV path, Qwen
-prompt kernels, QSA selection, NVFP4 packing and the SparkQwen vocabulary
-screen. It keeps recurrent state and KV on device, reuses temporary buffers
-and records separate CUDA graphs for short and indexed decode. Multiple
-lanes have separate state and KV. The session dispatcher admits text
-requests between verification steps. When decoding is active, new prompts
-advance in chunks of up to 512 tokens per slot per tick. With no active
-decode, the engine uses the configured wide prompt tiles.
+In Spark mode, sparse attention, dense FFNs, shared experts, routed up/down
+bottlenecks and the MTP draft layer keep official MXFP8 precision (cuBLASLt
+W8A8 on wide prompts, tiled W8A16 tensor cores on decode), the 32 gated-delta
+layers use per-group MSE-optimal NVFP4 with on-the-fly MXFP8 upcast on wide
+prompts, and routed experts run native SM121 W4A8 (`e4m3 × e2m1`) on prefill
+and persistent BF16 tensor cores on decode directly over the checkpoint's
+unmodified MXFP4 weights. Wide prompts also use chunked WY tensor-core GDP,
+double-buffered `cp.async` online MQA, and a 64×64 SMEM sparse indexer.
+Multiple lanes (up to 32 active, 64 resident session slots) have separate
+state and KV with zero-copy parity rollback on draft misses. The session
+dispatcher admits text requests between verification steps and packs waiting
+prompts into batched prefill passes (up to 2,048 tokens per tick while decode
+is active, or the configured wide tile when idle). Sampled (`temperature > 0`)
+and mixed greedy+sampled batches run across all active lanes via a batched
+full-vocabulary BF16 head and an FP64-exact GPU sampler (`nano_sample_batch`).
 
 CUDA virtual mappings keep a fixed address per KV plane through graph
 replays. Startup records the per-slot prompt graphs before accepting
@@ -54,11 +61,11 @@ After `./start.sh build`, on Linux ARM64 with NVIDIA Container Toolkit,
 package the compiled native runner with CUDA runtime libraries.
 
 ```bash
-docker build --no-cache -t sparkchonk-native:0.2.0-rc.1 -f install/Dockerfile \
+docker build --no-cache -t sparkchonk-native:0.2.0 -f install/Dockerfile \
   "${ATLAS_SOURCE:-$PWD/.work/atlas}/target/release/examples"
 echo '{"ids":[1],"max_tokens":1,"eos":2,"cache":false,"serial":false,"screen":false}' |
   docker run --rm -i --gpus all -v "$SPARKCHONK_WEIGHTS:/weights:ro" \
-  sparkchonk-native:0.2.0-rc.1 /weights 32768 fidelity full
+  sparkchonk-native:0.2.0 /weights 32768 fidelity full
 ```
 
 Set `SPARKCHONK_WEIGHTS` to an absolute checkpoint directory first. This
