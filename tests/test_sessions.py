@@ -32,12 +32,16 @@ class TestSessions(unittest.TestCase):
         self.assertEqual((b.lanes, b.session_slots), (32, 64))
         with self.assertRaises(SystemExit):
             self.args("--session-slots", "2")
-        self.assertFalse(self.args("--mode", "strict").sessions)
+        strict = self.args("--mode", "strict")
+        self.assertEqual((strict.context, strict.lanes, strict.prefill), (1048576, 16, 16384))
+        self.assertTrue(strict.sessions and strict.mtp and strict.screen)
+        self.assertEqual(strict.session_slots, 32)
+        self.assertFalse(self.args("--mode", "strict", "--no-mtp").sessions)
         self.assertEqual(self.args("--cache").lanes, 1)
         for args in [
             ("--kv-pool-tokens", "2048"),
             ("--prefix-cache-gb", "5"),
-            ("--mode", "strict", "--prefix-cache-dir", "/missing"),
+            ("--no-mtp", "--prefix-cache-dir", "/missing"),
         ]:
             with self.assertRaises(SystemExit):
                 self.args(*args)
