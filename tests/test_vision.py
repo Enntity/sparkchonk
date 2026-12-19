@@ -82,15 +82,20 @@ class TestLaunch(unittest.TestCase):
         strict = self.args("--mode", "strict")
         self.assertEqual(
             (strict.engine_mode, strict.screen, strict.mtp, strict.prefill),
+            ("fidelity", True, True, 32768),
+        )
+        strict_raw = self.args("--mode", "strict", "--no-screen", "--no-mtp", "--prefill", "8")
+        self.assertEqual(
+            (strict_raw.engine_mode, strict_raw.screen, strict_raw.mtp, strict_raw.prefill),
             ("fidelity", False, False, 8),
         )
+        self.assertEqual(self.args("--mode", "strict", "--profile", "4x64k").lanes, 4)
         self.assertEqual(self.args("--profile", "4x64k").lanes, 4)
         self.assertFalse(self.args("--cache").mtp)
         self.assertFalse(self.args("--no-vision").vision)
         for bad in [
-            ("--mode", "strict", "--mtp"),
-            ("--mode", "strict", "--profile", "4x64k"),
-            ("--mode", "strict", "--screen"),
+            ("--mode", "strict", "--no-mtp", "--profile", "4x64k"),
+            ("--mode", "strict", "--no-screen", "--profile", "4x64k"),
             ("--profile", "4x64k", "--cache"),
         ]:
             with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):

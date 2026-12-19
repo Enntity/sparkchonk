@@ -25,7 +25,7 @@ py="$work/.venv/bin/python"
 bin="$atlas/target/release/examples/nemochonk"
 usage() {
   cat <<'EOF'
-./start.sh [--model nano] [--mode spark|strict] [--profile auto|1x32k|1x128k|1x1m|4x64k]
+./start.sh [--model nano] [--mode spark|strict] [--profile auto|1x32k|1x128k|1x1m|4x64k|16x64k|32x32k]
            [up|stop|status|logs|build|download|verify|test|serve|ask "prompt" [--image FILE]]
            [bench|vision|batch-images|context|compare|sweep|prose|regression|lanes|full_session|session_speed]
 ./start.sh --version
@@ -61,8 +61,7 @@ esac
 case "$PROFILE" in
   auto)
     case "$action" in up|serve|full_session|session_speed) ;; *) PROFILE=1x32k ;; esac ;;
-  1x32k|1x128k|1x1m) ;;
-  4x64k) [[ $MODE == spark ]] || { echo '4x64k requires spark mode' >&2; exit 2; } ;;
+  1x32k|1x128k|1x1m|4x64k|16x64k|32x32k) ;;
   *) echo 'Invalid PROFILE' >&2; exit 2 ;;
 esac
 build_engine() (
