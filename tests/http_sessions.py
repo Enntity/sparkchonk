@@ -72,7 +72,7 @@ def stream(body, started):
 if __name__ == "__main__":
     with urllib.request.urlopen(ROOT + "/health") as response:
         meta = json.load(response)
-        assert meta["lanes"] == 4 and meta["kv_pool_tokens"] >= meta["context"]
+        assert meta["lanes"] >= 4 and meta["kv_pool_tokens"] >= meta["context"]
     a = request(
         "alpha",
         "Use this fact. The compiler project is called Willow. "

@@ -1,0 +1,1 @@
+{"ready": true, "lanes": 16, "mode": "spark", "head_profile": "draft", "tile": 16384, "tiled_mx": true, "short_graphs": true, "w8a8": false, "nvfp4": true, "context": 1048576, "load_s": 81.248974713, "session_slots": 32, "kv_pool_tokens": 4653056, "free_bytes": 46809096192, "start_bytes": 124865818624, "instance": "2576906", "vision": true, "engine_mode": "flash", "port": 8893}

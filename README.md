@@ -1,59 +1,50 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <p align="center">
-  <img src="docs/assets/banner.png" alt="SparkChonk 0.1.0. Mistral NemoChonk Nano 95B-A7B text and vision on one Spark with Atlas, TP=1. A round orange cat flies through a purple arcade tunnel." width="100%">
+  <img src="docs/assets/banner.png" alt="SparkChonk 0.2.0. Mistral NemoChonk Nano 95B-A7B text and vision on one Spark with Atlas, TP=1. A round orange cat flies through a purple arcade tunnel." width="100%">
 </p>
 
 # SparkChonk
 
-**SparkChonk 0.2.0-rc.1** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench](results/0.1.1-rc.1/README.md) · [Leaderboard](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-011-rc1-rtx-spark-tp1)
+**SparkChonk 0.2.0** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench](results/0.2.0/README.md) · [Leaderboard](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-020-dgx-spark-tp1-2200)
 
 Run [Mistral 5 Nano Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
 with **text and vision on one Spark**. One command starts a local
-OpenAI-compatible chat endpoint. Send a photo, compare two images or stream
-text from up to four independent requests. Everything runs on one GPU
-through [Atlas](https://github.com/Atlas-Inf/atlas).
+OpenAI-compatible chat endpoint. Send a photo, compare two images, run
+greedy or sampled (`temperature > 0`) multi-agent swarms across up to 32
+concurrent lanes. Everything runs on one GPU through
+[Atlas](https://github.com/Atlas-Inf/atlas).
 
-The default Spark server offers a **1,048,576-token window**, four
-active decode lanes and eight resident prompts sharing one KV pool.
-Use the same `session_id` on each coding turn to reuse the matching
-prompt. [Coding sessions](docs/SESSIONS.md) covers memory sizing,
-continuous batching and optional NVMe checkpoints.
+The default Spark server offers a **1,048,576-token window**, **16 active
+decode lanes** (configurable up to 32) and **32 resident session slots**
+(up to 64) sharing one dynamic KV pool. Use the same `session_id` on each
+coding turn to reuse the matching prompt. [Coding sessions](docs/SESSIONS.md)
+covers memory sizing, continuous batching and optional NVMe checkpoints.
 
-On an **RTX Spark N1X laptop**, Nano found the right fact in **1,048,320
-input tokens** while answering a second conversation. The cold read took
-18 minutes 23 seconds. Replaying the same prompt took **333 ms** to the
-first token and produced the same answer. The server reported a shared
-budget of 1,818,624 tokens on that run.
+## SparkModelBench · 0.2.0
 
-In a [paired comparison with 0.1.1-rc.1](results/0.2.0-rc.1/README.md),
-the new default measured **5,021 tok/s at 8K**, **4,972 at 32K** and
-**77.52 tok/s for prose decode**. All three medians were within 0.6%
-of the prior RC. Each prompt produced identical tokens across the two
-builds.
+On one **NVIDIA DGX Spark** under the 2,200 MHz house clock ceiling (peak
+sampled `2,190 MHz`), SparkChonk `0.2.0` cut the Spark-vs-Strict prompt NLL
+gap by **94.3%** (`1.50727 → 1.45212`, within `+0.0033` nats of Strict BF16
+and matching Strict on code), doubled 8-way concurrency to **256.6 tok/s**,
+pushed 32-lane swarms to **412 tok/s greedy / 338 tok/s sampled**, and lifted
+131K–262K cold prefill by **39–43%**, while passing **11/12 quality tasks**,
+**15/15 decode checks** and **24/24 two-hop needles** ([full card](results/0.2.0/CARD.md)).
 
-## SparkModelBench · 0.1.1-rc.1
+| Workload (1× DGX Spark, 2,200 MHz) | 0.2.0-rc.1 | **0.2.0** |
+|---|---:|---:|
+| Prompt NLL, short (46 passages) / long 32K | 1.50727 / 0.68513 | **1.45212 / 0.64620** |
+| Cold prefill, 8K / 32K / 64K | 4,667 / 4,765 / 4,409 tok/s | **5,643 / 5,869 / 5,476 tok/s** |
+| Cold prefill, 131K / 262K | 3,454 / 2,127 tok/s | **4,790 / 3,030 tok/s** |
+| RigMark concurrency, C=4 / C=8 | 123.0 / 120.7 tok/s | **162.3 / 256.6 tok/s** |
+| Extended swarm (32 lanes), C=16 / C=32 greedy | — (HTTP 503) | **321.3 / 412.2 tok/s** |
+| Multi-lane sampled (`temp=0.8, min_p=0.05`), C=8 / C=32 | ~40 tok/s (1 lane) | **152.7 / 338.5 tok/s** |
+| Staggered four-stream field guide | 44.26 s (gap 1.43 s) | **29.78 s (gap 0.53 s)** |
+| Decode, code / prose / structured (15/15 gates) | 67.56 / 62.90 / 78.90 tok/s | **59.06 / 54.95 / 68.42 tok/s** |
+| 2-hop needles (16K–131K) | 24/24 in 207.4 s | **24/24 in 173.8 s** |
 
-On the same laptop, the earlier 0.1.1-rc.1 build passed **11/12 quality tasks**,
-**15/15 decode checks** and **24/24 two-hop retrieval queries** on
-[SparkModelBench](results/0.1.1-rc.1/CARD.md). The seven-lane run used
-Spark mode and four active lanes. The only failed task was statement
-redaction, which changed unrelated text in two hidden fixtures.
-
-| Workload | Median result |
-|---|---:|
-| Cold prefill, 8K / 32K | 4,858 / 4,900 tok/s |
-| Cold prefill, 64K / 128K / 256K | 4,664 / 3,882 / 2,729 tok/s |
-| Decode, code / prose / structured | 83.36 / 76.95 / 97.00 tok/s |
-| Simultaneous code requests, 4 / 8 | 153.07 / 152.52 aggregate tok/s |
-| Staggered four-stream field guide | 26.95 s wall time |
-| Prompt NLL, short / long | 1.50898 / 0.68544 nats per token |
-
-[The leaderboard entry](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-011-rc1-rtx-spark-tp1)
-scored **91.9 SparkIndex** at publication. This was the first Nano
-entry. Relative speed has no other Nano run to compare against.
-Both NLL tests ran, but the board marks the comparison incomplete
-because Nano has no frozen reference. [Full results and replay timings](results/0.1.1-rc.1/README.md)
-include actual retrieval lengths, all task receipts and reproduction steps.
+[Full 0.2.0 receipts and verification](results/0.2.0/README.md) ·
+[Earlier 0.2.0-rc.1 RTX Spark 1M session notes](results/0.2.0-rc.1/README.md) ·
+[0.1.1-rc.1 laptop baseline](results/0.1.1-rc.1/README.md)
 
 ## One model, two modes
 
@@ -177,10 +168,12 @@ unchanged and use the same BF16 vision path.
 
 | `PROFILE` | Lanes | Context per lane | Use |
 |---|---:|---:|---|
-| `auto` | 4 | 1,048,576 | Default Spark server, shared token pool |
+| `auto` | 16 | 1,048,576 | Default Spark server, shared token pool (32 resident slots) |
+| `16x64k` | 16 | 65,536 | High-concurrency 64K coding/agent swarms |
+| `32x32k` | 32 | 32,768 | Maximum 32-lane agent swarms |
+| `4x64k` | 4 | 65,536 | Compact four-lane Spark server |
 | `1x32k` | 1 | 32,768 | Smaller allocation, default for Strict |
 | `1x128k` | 1 | 131,072 | Long documents |
-| `4x64k` | 4 | 65,536 | Concurrent requests in Spark mode |
 | `1x1m` | 1 | 1,048,576 | Single long conversation |
 
 Each limit includes the prompt, image tokens, reasoning and output.
@@ -221,7 +214,7 @@ are single-request engine rates. They include generated reasoning tokens.
 
 ## The engine
 
-[Atlas source](https://github.com/Enntity/atlas/tree/ac010411897916d62594626b4c176527347cdd52/crates/spark-runtime/examples/nemochonk)
+[Atlas source](https://github.com/Enntity/atlas/tree/fe5a81782566ab71680012e521a7d602cdc6bd86/crates/spark-runtime/examples/nemochonk)
 · [Architecture and container](docs/ENGINE.md) · [Pinned source](install/atlas-source.json)
 
 The Python front end runs Mistral Common and the loopback API. Rust and CUDA

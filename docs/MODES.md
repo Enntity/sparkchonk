@@ -7,12 +7,12 @@ device allocations.
 
 | | `--mode strict` | `--mode spark` (default) |
 |---|---|---|
-| Dense projections | Checkpoint BF16 | Eligible matrices repacked to NVFP4 on load |
-| Experts | Checkpoint MXFP4 | Checkpoint MXFP4 codes, with tiled scales for wide prompt batches |
-| Prompt | Up to eight rows per tile | Up to 32,768 rows, low-precision activations for accelerated products |
-| Vocabulary | Full BF16 head | Two-bit candidate screen, then rescore with the original weights |
-| Speculation | Off | One native MTP proposal, checked by the target |
-| Active lanes | 1 | 1–4 |
+| Dense projections | Checkpoint BF16 | Sparse attn, dense FFNs, shared experts, routed bottlenecks & MTP in official MXFP8; 32 GDP layers in MSE-optimal NVFP4 |
+| Experts | Checkpoint MXFP4 | Unmodified checkpoint MXFP4 weights: native W4A8 (`e4m3 × e2m1`) on prefill, persistent BF16 TC on decode |
+| Prompt | Up to eight rows per tile | Up to 32,768 rows, W8A8/W4A8 activations (no 4-bit activations), chunked TC GDP and packed multi-request prefill |
+| Vocabulary | Full BF16 head | Two-bit candidate screen + BF16 rescore for greedy; automatic batched full BF16 head + GPU sampler when `temperature > 0` |
+| Speculation | Off | One native MTP proposal for greedy batches (automatically bypassed on sampled ticks) |
+| Active lanes | 1 | 1–32 (default `auto`: 16 active lanes, 32 resident slots) |
 | Native recipe | `fidelity full` | `flash draft` |
 
 Strict means zero extra target weight quantization. Floating-point
@@ -29,6 +29,9 @@ option disables drafting and enables target-only replay instead. Images
 bypass text reuse. The prompt token IDs encode image geometry, so matching IDs
 alone cannot establish that two images have the same pixels.
 
-Positive temperature requires the full head with MTP off. The sampler
-accepts `min_p` and `top_p=1`. Greedy decoding is the default. Supply
-`--no-vision` to reject image parts before loading the tower.
+Sampled requests (`temperature > 0`) run directly on the default `auto` server
+without restarting: any tick with a sampled lane automatically uses the batched
+full BF16 vocabulary head and FP64-exact GPU sampler (`min_p`, `top_p=1`) across
+all active lanes, and returns immediately to screened MTP once greedy-only.
+Greedy decoding is the default. Supply `--no-vision` to reject image parts
+before loading the tower.

@@ -37,7 +37,7 @@ class Tests(unittest.TestCase):
             {"stream": True},
             {"model": "wrong"},
             {"messages": []},
-            {"temperature": 1},
+            {"temperature": -1},
             {"tools": []},
             {"reasoning_effort": "unknown"},
         ):
