@@ -1,18 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <p align="center">
-  <img src="docs/assets/banner.png" alt="SparkChonk 0.3.0. Mistral NemoChonk Nano 95B-A7B text and vision on one Spark with Atlas, TP=1. A round orange cat flies through a purple arcade tunnel." width="100%">
+  <img src="docs/assets/banner.png" alt="SparkChonk 0.4.0. Mistral NemoChonk Nano 95B-A7B text and vision on one Spark with Atlas, TP=1. A round orange cat flies through a purple arcade tunnel." width="100%">
 </p>
 
 # SparkChonk
 
-**SparkChonk 0.3.0** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench](results/0.3.0/README.md) · [Leaderboard (#1 Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-030-dgx-spark-tp1-2200)
+**SparkChonk 0.4.0** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench](results/0.4.0/README.md) · [Leaderboard (#1 BF16-KV Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-040-dgx-spark-tp1)
 
 Run [Mistral 5 Nano Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
 with **text and vision on one Spark**. One command starts a local
 OpenAI-compatible chat endpoint. Send a photo, compare two images, run
 greedy or sampled (`temperature > 0`) multi-agent swarms across up to 32
-concurrent lanes — in either **Spark** mode (`#1` overall on SparkModelBench) or
-**Strict (Native)** mode (unmodified checkpoint precision + pure BF16 KV).
+concurrent lanes — in either **Spark** mode (`91.1` SparkIndex, `#1` pure-BF16-KV
+and `#1` Quality `11/12` on SparkModelBench) or **Strict (Native)** mode
+(unmodified checkpoint precision + pure BF16 KV).
 Everything runs on one GPU through [Atlas](https://github.com/Atlas-Inf/atlas).
 
 Both the default **Spark** and **Strict (Native)** `auto` servers offer a
@@ -22,27 +23,30 @@ Use the same `session_id` on each coding turn to reuse the matching prompt.
 [Coding sessions](docs/SESSIONS.md) covers memory sizing, continuous batching
 and optional NVMe checkpoints.
 
-## SparkModelBench · 0.3.0
+## SparkModelBench · 0.4.0
 
-On one **NVIDIA DGX Spark** under the 2,200 MHz house clock ceiling (peak
-sampled `2,197 MHz` Spark / `2,190 MHz` Strict), SparkChonk `0.3.0` takes
-**#1 overall (`94.0` SparkIndex)** in Spark mode and establishes the first and
-only **🟢 Native (`81.8` SparkIndex)** Nano run in Strict mode — both from the
-exact same public binary with pure BF16 KV ([full receipts](results/0.3.0/README.md)):
+On one **NVIDIA DGX Spark** governed by [`sparkgov 0.1.3`](https://github.com/Enntity/sparkgov)
+(`--profile auto` → `balanced`, uncapped dynamic boost: `2,548 MHz` median /
+`2,574 MHz` peak Spark, `2,535 MHz` median / `2,554 MHz` peak Strict, `0` panics,
+`0` HW thermal trips), SparkChonk `0.4.0` scores **`91.1` SparkIndex** in Spark
+mode (**#1 pure-BF16-KV**, **#1 Quality `23.3`** at `11/12`, **20.0/20.0 GREEN
+Fidelity**) while raising Strict (Native) decode, prefill, needles, and C4 speeds
+from the exact same public binary ([full receipts](results/0.4.0/README.md)):
 
-| Workload (1× DGX Spark, 2,200 MHz) | 0.2.0 (Spark) | **0.3.0 (Strict, Native)** | **0.3.0 (Spark)** |
+| Workload (1× DGX Spark, TP=1) | 0.3.0 (Spark, 2,200 MHz) | **0.4.0 (Strict, Native)** | **0.4.0 (Spark)** |
 |---|---:|---:|---:|
-| SparkIndex (public board) | `89.3` | **`81.8` (🟢 Native)** | **`94.0` (#1 overall)** |
-| Prompt NLL, short (46 passages) / 32K | `1.4521` / `0.6462` | **`1.4487` / `0.6456` (ref)** | **`1.4587` / `0.6511` (green)** |
-| RigMark Quality (12 Docker tasks) | `11/12` | **`11/12`** | **`11/12` (12/12 finished)** |
-| Decode, code / prose / structured (15/15 gates) | `59.1` / `55.0` / `68.4` | **`43.8` / `40.4` / `69.7`** | **`71.0` / `66.6` / `104.1` tok/s** |
-| Staggered four-stream field guide | `29.78 s` (`0.53 s` gap) | **`34.61 s` (`1.70 s` gap)** | **`23.40 s` (`1.46 s` gap)** |
-| Cold prefill, 8K / 32K / 64K | `5,643` / `5,869` / `5,476` | **`4,073` / `4,238` / `4,118`** | **`6,056` / `6,181` / `5,890` tok/s** |
-| Cold prefill, 131K / 262K | `4,790` / `3,030` tok/s | **`3,839` / `3,195` tok/s** | **`5,333` / `4,208` tok/s** |
-| RigMark concurrency, C=4 / C=8 | `162.3` / `256.6` tok/s | **`113.0` / `192.1` tok/s** | **`166.3` / `240.6` tok/s** |
-| 2-hop needles (16K–131K) | `24/24` in `173.8 s` | **`24/24` in `239.4 s`** | **`24/24` in `162.6 s`** |
+| SparkIndex (current board) | `88.0` | **`75.2` (🟢 Native)** | **`91.1` (#1 BF16-KV)** |
+| Prompt NLL, short (46 passages) / 32K | `1.4587` / `0.6511` | **`1.4487` / `0.6456` (exact ref)** | **`1.4614` / `0.6489` (green)** |
+| RigMark Quality (12 Docker tasks) | `11/12` | `9/12` (`11/12` finished) | **`11/12` (`12/12` finished)** |
+| Decode, code / prose / structured (15/15 gates) | `71.0` / `66.6` / `104.1` | **`45.1` / `42.4` / `76.2`** | **`75.5` / `72.7` / `118.0` tok/s** |
+| Staggered four-stream field guide | `23.40 s` (`1.46 s` gap) | **`33.21 s` (`0.94 s` gap)** | **`21.57 s` (`0.80 s` gap)** |
+| Cold prefill, 8K / 32K / 64K | `6,056` / `6,181` / `5,890` | **`4,372` / `4,522` / `4,358`** | **`6,287` / `6,513` / `6,143` tok/s** |
+| Cold prefill, 131K / 262K | `5,333` / `4,208` tok/s | **`4,017` / `3,020` tok/s** | **`5,485` / `4,252` tok/s** |
+| RigMark concurrency, C=4 / C=8 | `166.3` / `240.6` tok/s | **`114.3` / `185.4` tok/s** | **`188.0` / `285.5` tok/s** |
+| 2-hop needles (16K–131K) | `24/24` in `162.6 s` | **`24/24` in `226.7 s`** | **`24/24` in `156.5 s`** |
 
-[Full 0.3.0 Spark & Strict receipts](results/0.3.0/README.md) ·
+[Full 0.4.0 Spark & Strict receipts](results/0.4.0/README.md) ·
+[0.3.0 receipts](results/0.3.0/README.md) ·
 [0.2.0 receipts](results/0.2.0/README.md) ·
 [0.2.0-rc.1 RTX Spark notes](results/0.2.0-rc.1/README.md) ·
 [0.1.1-rc.1 laptop baseline](results/0.1.1-rc.1/README.md)
@@ -52,7 +56,7 @@ exact same public binary with pure BF16 KV ([full receipts](results/0.3.0/README
 | Command | What runs |
 |---|---|
 | `./start.sh` | Default **Spark** mode: `auto` 1M shared BF16 KV pool, 16 active lanes, 32 slots |
-| `./start.sh --model nano --mode strict` | **Strict (Native)** mode: unmodified checkpoint BF16 + MXFP4 + pure BF16 KV, 0-ULP certified exact head, lossless adaptive MTP-5, 16 active lanes, 1M window |
+| `./start.sh --model nano --mode strict` | **Strict (Native)** mode: unmodified checkpoint BF16 + MXFP4 + pure BF16 KV, 0-ULP certified exact head, lossless adaptive MTP-7, 16 active lanes, 1M window |
 | `./start.sh --mode spark --profile 16x64k` | 16 decode lanes, up to 65,536 tokens per lane (works in `strict` too) |
 | `./start.sh --mode spark --profile 32x32k` | 32 decode lanes, up to 32,768 tokens per lane (works in `strict` too) |
 | `./start.sh --mode spark --profile 4x64k` | Four decode lanes, up to 65,536 tokens per lane |
@@ -98,8 +102,9 @@ On our test run Nano answered **“An orange-and-white cat.”**
 
 - A 128 GB Spark with an idle SM121 GPU, TP=1. We measured this release on
   NVIDIA DGX Spark (GB10, Ubuntu 24.04, driver 580.178.04, CUDA 13.0) under
-  the 2,200 MHz house GPU clock ceiling; the same recipe automatically sizes
-  the shared BF16 KV pool from free CUDA memory on RTX Spark (WSL2) as well.
+  [`sparkgov 0.1.3`](https://github.com/Enntity/sparkgov) (`auto` → `balanced`);
+  the same recipe automatically sizes the shared BF16 KV pool from free CUDA
+  memory on RTX Spark (WSL2) as well.
 - Allow about 87 GiB of free CUDA memory for the default 1M server with
   vision. Use a smaller profile if another process holds GPU memory.
   Keep at least 80 GiB free on a Linux filesystem for the checkpoint and build.
@@ -162,12 +167,15 @@ seeds for deterministic greedy requests. Tools run in the calling client.
 [Strict](docs/MODES.md) keeps every target weight unmodified from the checkpoint
 (BF16 dense/GDP/attention/shared/bottlenecks/head + MXFP4 routed experts) with
 a pure BF16 KV cache, 0-ULP mathematically certified exact head evaluation,
-target-verified lossless adaptive MTP-5, wide prefill, and 16-lane continuous
+target-verified lossless adaptive MTP-7, wide prefill, and 16-lane continuous
 batching. **Spark is the default.** It keeps sparse attention, dense FFNs,
-shared experts, bottlenecks and MTP in official MXFP8, packs the 32 GDP layers
-to MSE-optimal NVFP4 (native SM121 W4A4 prefill, W4A16 decode), runs W4A8/BF16-TC
-experts, and screens greedy vocabulary with an SMEM-staged Q2 head. Both modes
-leave checkpoint files unchanged and share the same BF16 vision tower.
+shared experts, and bottlenecks in official MXFP8, packs the 32 GDP layers and
+draft-only MTP layer to MSE-optimal NVFP4 (with 2-term W4A4 on early GDP layers
+`< 10`, 1-term W4A4 on deep GDP layers, and 8-warp chunk-tiled W4A16 decode),
+runs routed experts with hybrid SM121 W4A8 up + W4A4 `down_col` prefill and
+zero-VRAM `w2_col` ReLU²-sparse FC2 decode, and screens greedy vocabulary with
+an SMEM-staged Q2 head + O(1) top-64 draft selector. Both modes leave checkpoint
+files unchanged and share the same BF16 vision tower.
 
 ## Memory profiles
 
@@ -219,7 +227,7 @@ are single-request engine rates. They include generated reasoning tokens.
 
 ## The engine
 
-[Atlas source](https://github.com/Enntity/atlas/tree/5623e168eb51617178ca84729aca161b84bc0bb9/crates/spark-runtime/examples/nemochonk)
+[Atlas source](https://github.com/Enntity/atlas/tree/2e6ff136e58e721b69990ee359589161c744e5e0/crates/spark-runtime/examples/nemochonk)
 · [Architecture and container](docs/ENGINE.md) · [Pinned source](install/atlas-source.json)
 
 The Python front end runs Mistral Common and the loopback API. Rust and CUDA

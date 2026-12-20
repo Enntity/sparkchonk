@@ -7,11 +7,11 @@ device allocations.
 
 | | `--mode strict` (Native) | `--mode spark` (default) |
 |---|---|---|
-| Dense projections | Unmodified checkpoint BF16 (dense, GDP, attention, shared experts, bottlenecks, head) | Official MXFP8 on sparse attention, dense FFNs, shared experts, routed bottlenecks & MTP; MSE-optimal NVFP4 on 32 GDP layers |
-| Experts | Unmodified checkpoint MXFP4 (dedicated `NT=1` / persistent BF16 TC decode, grouped BF16 prefill) | Unmodified checkpoint MXFP4 (native SM121 W4A8 prefill, dedicated `NT=1` / persistent BF16 TC decode) |
-| Prompt | Up to 32,768 rows (`16,384` on `auto`), chunked TC GDP, `cp.async` online MQA, 2-pass bit-exact top-2048 selector, SRPF packed prefill (`quantum=6144`) | Up to 32,768 rows (`16,384` on `auto`), W8A8/W4A8 + selective GDP W4A4 prefill, chunked TC GDP, `cp.async` online MQA, 2-pass bit-exact selector, SRPF packed prefill (`quantum=8192`) |
-| Vocabulary | 0-ULP mathematically certified INT8-sidecar + Cauchy-Schwarz bound + BF16-refined LM head (with in-graph exact BF16 overflow fallback) for greedy; full BF16 head for sampling and echo | SMEM-staged 2-bit candidate screen + BF16 rescore for greedy; automatic batched full BF16 head + GPU sampler when `temperature > 0` |
-| Speculation | Target-verified lossless adaptive MTP (`K=1..5` at C=1, `K=2` at C=2, `K=1` at C=3..16) with draft-only MXFP8 `mtp_layers.0` + split 196K/65K Q2 draft head on greedy chat | Target-verified adaptive MTP (`K=1..5` at C=1, `K=2` at C=2, `K=1` at C=3..16) with official MXFP8 `mtp_layers.0` + split 196K/65K Q2 draft head on greedy chat |
+| Dense projections | Unmodified checkpoint BF16 (dense, GDP, attention, shared experts, bottlenecks, head) | Official MXFP8 on sparse attention, dense FFNs, shared experts, and routed bottlenecks; MSE-optimal NVFP4 (Frobenius norm comp + 8-warp chunk-tiled W4A16 decode) on 32 GDP layers and draft-only MTP |
+| Experts | Unmodified checkpoint MXFP4 (zero-VRAM in-place `w2_col` ReLU²-sparse FC2 decode, grouped `down_col` BF16 prefill) | Unmodified checkpoint MXFP4 (hybrid SM121 W4A8 up + 365-TFLOPs W4A4 `down_col` prefill, zero-VRAM `w2_col` ReLU²-sparse FC2 decode) |
+| Prompt | Up to 32,768 rows (`16,384` on `auto`), chunked TC GDP, `cp.async` online MQA, 2-pass bit-exact top-2048 selector, SRPF packed prefill (`quantum=6144`) | Up to 32,768 rows (`16,384` on `auto`), load-time pinned W8A8/W4A4 + 2-term early GDP (`<10`) / 1-term deep GDP (`>=10`) W4A4 prefill, chunked TC GDP, `cp.async` online MQA, 2-pass bit-exact selector, SRPF packed prefill (`quantum=8192`) |
+| Vocabulary | 0-ULP mathematically certified INT8-sidecar + Cauchy-Schwarz bound + BF16-refined LM head (with in-graph exact BF16 overflow fallback) for greedy; full BF16 head for sampling and echo | SMEM-staged 2-bit candidate screen (with software prefetch) + BF16 rescore for greedy; automatic batched full BF16 head + GPU sampler when `temperature > 0` |
+| Speculation | Target-verified lossless adaptive MTP (`K=1..7` at C=1, `K=2` at C=2, `K=1` at C=3..4, `K=2` at C=5..8, `K=1` at C=9..16) with draft-only MXFP8 `mtp_layers.0` + O(1) top-64 split 131K/65K Q2 draft head on greedy chat | Target-verified adaptive MTP (`K=1..7` at C=1, `K=2` at C=2, `K=1` at C=3..16) with MSE-NVFP4 `mtp_layers.0` + O(1) top-64 split 131K/65K Q2 draft head on greedy chat |
 | KV cache | Pure BF16 dynamic shared pool (`1M` context, up to 32 resident slots) | Pure BF16 dynamic shared pool (`1M` context, up to 32 resident slots) |
 | Active lanes | 1–32 (default `auto`: 16 active lanes, 32 resident slots) | 1–32 (default `auto`: 16 active lanes, 32 resident slots) |
 | Native recipe | `fidelity draft` | `flash draft` |
@@ -23,10 +23,11 @@ evaluation, and lossless target-verified MTP. Pass `--no-screen --no-mtp --prefi
 with `--mode strict` to force the unaccelerated single-lane reference path.
 
 **Spark** constructs device-only MXFP8 and MSE-optimal NVFP4 copies of dense
-projections, frees the replaced buffers, and uses SM121 W4A4 on the 32 GDP
-layers during wide prefill. Prompt NLL remains well inside the green fidelity
-band (`+0.010` short / `+0.0055` 32K vs Strict Native), while all target
-verification checks against the active target recipe.
+projections, frees the replaced buffers, and uses 2-term W4A4 on early GDP
+layers (`< 10`), 1-term W4A4 on deep GDP layers (`>= 10`), and hybrid W4A8 up +
+W4A4 `down_col` on routed experts during wide prefill. Prompt NLL remains inside
+the green fidelity band (`+0.0127` short / `+0.0033` 32K vs Strict Native), while
+all target verification checks against the active target recipe.
 
 Use `./start.sh --mode spark up --no-screen --no-mtp` for the accelerated
 trunk with a full vocabulary. Default Spark and Strict chat both cache exact

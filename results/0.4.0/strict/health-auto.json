@@ -1,0 +1,21 @@
+{
+  "ready": true,
+  "lanes": 16,
+  "mode": "strict",
+  "head_profile": "draft",
+  "tile": 16384,
+  "tiled_mx": false,
+  "short_graphs": true,
+  "w8a8": false,
+  "nvfp4": false,
+  "context": 1048576,
+  "load_s": 87.969658918,
+  "session_slots": 32,
+  "kv_pool_tokens": 4194304,
+  "free_bytes": 41451462656,
+  "start_bytes": 124815597568,
+  "instance": "3173518",
+  "vision": true,
+  "engine_mode": "fidelity",
+  "port": 8893
+}
