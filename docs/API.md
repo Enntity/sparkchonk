@@ -15,16 +15,20 @@ For teacher-forced probabilities, send `echo: true`, `logprobs: 1`,
 `max_tokens: 1`, `temperature: 0` and no streaming or cache salt.
 The response reports a null score for the first token, a log probability
 per subsequent prompt token and one greedy completion token. It uses
-the active trunk and the entire original BF16 output head. This measures
-the trunk and full head. It cannot assess Spark mode's candidate screening.
+the active trunk and the entire original BF16 output head. This matches
+the 0-ULP certified greedy head used by default in both modes (unless
+`NANO_CERT_HEAD=0` opts into legacy Q2 target screening).
 
 On `POST /v1/chat/completions`, pass OpenAI function definitions in
 `tools` with `tool_choice: "auto"`. Use text messages for tools. Append
 the returned assistant message and one tool result per
 `tool_call_id` for the next turn. The server only returns proposed calls.
-With SSE the server buffers each tool block, emits indexed calls after
-validation, and ends the turn with `finish_reason="tool_calls"`. Validate
-and authorize each action in the client before execution.
+With SSE the server streams each validated tool call as soon as the next
+`[TOOL_CALLS]` delimiter or EOS arrives, ending with `finish_reason="tool_calls"`
+on completion. If `max_tokens` is reached mid-call, prior delimited valid calls
+are preserved and the incomplete trailing call is dropped cleanly without
+leaking raw Tekken tool markup into `content` (matching non-streaming behavior).
+Validate and authorize each action in the client before execution.
 
 An integer `seed` is accepted for greedy decoding. Sampling with a seed
 is unsupported. An explicit `chat_template_kwargs.enable_thinking=false`

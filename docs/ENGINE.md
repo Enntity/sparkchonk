@@ -37,9 +37,10 @@ and a 2-pass coalesced bit-exact top-2048 radix selector (`nano_fast_topk2048`).
   `>= 10`, 8-warp 0-spill chunk-tiled W4A16 decode with 4-part fused GDP
   QKV+`wo_gate`), runs routed experts in hybrid SM121 W4A8 up + 365-TFLOPs W4A4
   `down_col` on prefill and `w2_col` ReLU²-sparse FC2 on decode over unmodified
-  checkpoint MXFP4 weights, and uses an SMEM-staged 2-bit vocabulary screen
-  (`lm_head_q2_screen_8/16` with software prefetch) + BF16 rescoring for greedy
-  steps.
+  checkpoint MXFP4 weights, and uses the same 0-ULP certified INT8 LM head
+  (`lm_head_cert_int8`, with in-graph exact BF16 overflow fallback) for greedy
+  target verification while keeping the O(1) top-64 Q2 head for MTP drafting
+  (set `NANO_CERT_HEAD=0` to opt back into the legacy 2-bit target screen).
 
 The session dispatcher admits text requests between verification steps and
 packs waiting prompts using shortest-remaining-prefill-first (SRPF) chunking
@@ -83,11 +84,11 @@ After `./start.sh build`, on Linux ARM64 with NVIDIA Container Toolkit,
 package the compiled native runner with CUDA runtime libraries.
 
 ```bash
-docker build --no-cache -t sparkchonk-native:0.4.0 -f install/Dockerfile \
+docker build --no-cache -t sparkchonk-native:0.4.1 -f install/Dockerfile \
   "${ATLAS_SOURCE:-$PWD/.work/atlas}/target/release/examples"
 echo '{"ids":[1],"max_tokens":1,"eos":2,"cache":false,"serial":false,"screen":false}' |
   docker run --rm -i --gpus all -v "$SPARKCHONK_WEIGHTS:/weights:ro" \
-  sparkchonk-native:0.4.0 /weights 32768 fidelity full
+  sparkchonk-native:0.4.1 /weights 32768 fidelity full
 ```
 
 Set `SPARKCHONK_WEIGHTS` to an absolute checkpoint directory first. This

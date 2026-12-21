@@ -5,7 +5,7 @@
 
 # SparkChonk
 
-**SparkChonk 0.4.0** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench](results/0.4.0/README.md) · [Leaderboard (#1 BF16-KV Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-040-dgx-spark-tp1)
+**SparkChonk 0.4.1** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench (0.4.0)](results/0.4.0/README.md) · [Leaderboard (#1 BF16-KV Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-040-dgx-spark-tp1)
 
 Run [Mistral 5 Nano Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
 with **text and vision on one Spark**. One command starts a local
@@ -44,6 +44,10 @@ from the exact same public binary ([full receipts](results/0.4.0/README.md)):
 | Cold prefill, 131K / 262K | `5,333` / `4,208` tok/s | **`4,017` / `3,020` tok/s** | **`5,485` / `4,252` tok/s** |
 | RigMark concurrency, C=4 / C=8 | `166.3` / `240.6` tok/s | **`114.3` / `185.4` tok/s** | **`188.0` / `285.5` tok/s** |
 | 2-hop needles (16K–131K) | `24/24` in `162.6 s` | **`24/24` in `226.7 s`** | **`24/24` in `156.5 s`** |
+
+**What changed in 0.4.1** (patch release over the 0.4.0 baseline above):
+- **0-ULP certified INT8 LM head enabled by default in Spark mode** ([Atlas #55](https://github.com/Enntity/atlas/pull/55)): greedy target verification now uses the same mathematically certified INT8-sidecar + Cauchy-Schwarz + BF16-refined LM head as Strict mode (with in-graph exact BF16 overflow fallback), keeping the O(1) top-64 Q2 head for MTP drafting. This eliminates 2-bit Q2 argmax drops that could trigger greedy repetition loops (~0.87 GiB extra VRAM and ~6% decode delta on SparkProbe; set `NANO_CERT_HEAD=0` for legacy Q2 A/B diagnostics).
+- **Delimiter-streamed tool calls and truncation safety** ([SparkChonk #3](https://github.com/Enntity/sparkchonk/pull/3)): multi-tool SSE turns stream each validated call as soon as the next `[TOOL_CALLS]` delimiter arrives, and `max_tokens` truncation preserves prior delimited valid calls while dropping incomplete trailing calls without leaking raw Tekken tool JSON into visible `content` (both streaming and non-streaming).
 
 [Full 0.4.0 Spark & Strict receipts](results/0.4.0/README.md) ·
 [0.3.0 receipts](results/0.3.0/README.md) ·
@@ -173,9 +177,11 @@ shared experts, and bottlenecks in official MXFP8, packs the 32 GDP layers and
 draft-only MTP layer to MSE-optimal NVFP4 (with 2-term W4A4 on early GDP layers
 `< 10`, 1-term W4A4 on deep GDP layers, and 8-warp chunk-tiled W4A16 decode),
 runs routed experts with hybrid SM121 W4A8 up + W4A4 `down_col` prefill and
-zero-VRAM `w2_col` ReLU²-sparse FC2 decode, and screens greedy vocabulary with
-an SMEM-staged Q2 head + O(1) top-64 draft selector. Both modes leave checkpoint
-files unchanged and share the same BF16 vision tower.
+zero-VRAM `w2_col` ReLU²-sparse FC2 decode, and uses the same 0-ULP certified
+INT8-sidecar + BF16-refined LM head as Strict mode for greedy target
+verification (keeping an O(1) top-64 Q2 head for MTP drafting; set
+`NANO_CERT_HEAD=0` for the legacy 2-bit target screen). Both modes leave
+checkpoint files unchanged and share the same BF16 vision tower.
 
 ## Memory profiles
 
@@ -227,7 +233,7 @@ are single-request engine rates. They include generated reasoning tokens.
 
 ## The engine
 
-[Atlas source](https://github.com/Enntity/atlas/tree/2e6ff136e58e721b69990ee359589161c744e5e0/crates/spark-runtime/examples/nemochonk)
+[Atlas source](https://github.com/Enntity/atlas/tree/588aabb2aa91a4683a8a572b8c44c65f61aa4309/crates/spark-runtime/examples/nemochonk)
 · [Architecture and container](docs/ENGINE.md) · [Pinned source](install/atlas-source.json)
 
 The Python front end runs Mistral Common and the loopback API. Rust and CUDA

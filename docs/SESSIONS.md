@@ -4,11 +4,11 @@ Both the default **Spark** and **Strict (Native)** `auto` servers take prompts
 up to 1,048,576 tokens including requested output. Each decodes up to 16
 requests at once (configurable up to 32 lanes) and keeps up to 32 histories
 resident (configurable up to 64 slots) if they fit the shared BF16 KV pool.
-Greedy batches use adaptive target-verified MTP (`K=1..5` at C=1, `K=2` at C=2,
-`K=1` at C=3..16) with 0-ULP certified exact head evaluation in Strict mode or
-SMEM-staged Q2 screening in Spark mode; any tick with `temperature > 0`
-switches automatically to the batched full-vocabulary BF16 head and FP64-exact
-GPU sampler.
+Greedy batches use adaptive target-verified MTP (`K=1..7` at C=1, `K=2` at C=2,
+`K=1` at C=3..16 in Spark; `K=2` at C=5..8 in Strict) with 0-ULP certified
+exact head evaluation in both Strict and Spark modes; any tick with
+`temperature > 0` switches automatically to the batched full-vocabulary BF16
+head and FP64-exact GPU sampler.
 
 ## Keep a conversation warm
 
