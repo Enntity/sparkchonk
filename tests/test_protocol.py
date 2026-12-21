@@ -78,3 +78,35 @@ class Protocol(unittest.TestCase):
         self.assertEqual(calls[0]["function"], {"name": "list_files", "arguments": "{}"})
         self.assertEqual(len(calls[1]["id"]), 9)
         self.assertEqual(tool_calls.parse(t, [*call[:-1], 2])[1], [])
+
+    def test_truncated_calls_keep_completed_and_never_leak_markup(self):
+        t = Tokens()
+        prefix = t.encode("Applying edits.", False, False)
+        call1 = [9, *t.encode("edit_a", False, False), 32, *t.encode('{"x":1}', False, False)]
+        call2 = [9, *t.encode("edit_b", False, False), 32, *t.encode('{"y":', False, False)]
+        # Truncated mid-second-call: keep call1, drop incomplete call2, preserve only pre-tool prose.
+        text, calls = tool_calls.parse(t, [*prefix, *call1, *call2], truncated=True)
+        self.assertEqual(text, "Applying edits.")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["function"], {"name": "edit_a", "arguments": '{"x":1}'})
+        # Truncated mid-first-call: return zero calls and only pre-tool prose (never raw JSON).
+        text2, calls2 = tool_calls.parse(t, [*prefix, *call2], truncated=True)
+        self.assertEqual(text2, "Applying edits.")
+        self.assertEqual(calls2, [])
+
+    def test_non_streaming_response_truncated_tool_call(self):
+        t = Tokens()
+        self.r.tok = t
+        prefix = t.encode("Working.", False, False)
+        call1 = [9, *t.encode("edit_a", False, False), 32, *t.encode('{"x":1}', False, False)]
+        call2 = [9, *t.encode("edit_b", False, False), 32, *t.encode('{"y":', False, False)]
+        resp = self.r.response(
+            {"prompt": 5, "cached": 0, "ids": [*prefix, *call1, *call2]},
+            "sparkchonk-nano",
+            {"tools": [{"type": "function", "function": {"name": "edit_a"}}]},
+        )
+        ch = resp["choices"][0]
+        self.assertEqual(ch["finish_reason"], "length")
+        self.assertEqual(ch["message"]["content"], "Working.")
+        self.assertEqual(len(ch["message"]["tool_calls"]), 1)
+        self.assertEqual(ch["message"]["tool_calls"][0]["function"]["name"], "edit_a")
