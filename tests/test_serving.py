@@ -136,3 +136,44 @@ class TestServing(unittest.TestCase):
             }
         )
         self.assertEqual(seen[-1][1]["content"], " ")
+
+    def test_streaming_multi_tool_calls_and_truncation(self):
+        class ToolTok:
+            def id_to_byte_piece(self, i):
+                return chr(i - 100).encode("utf-8") if i >= 100 else b""
+
+            def decode(self, ids):
+                return "".join(chr(i - 100) for i in ids if i >= 100)
+
+        tok = ToolTok()
+        enc = lambda s: [100 + ord(c) for c in s]
+        prefix = enc("Ok.")
+        c1 = [9, *enc("fn1"), 32, *enc('{"a":1}')]
+        c2_trunc = [9, *enc("fn2"), 32, *enc('{"b":')]
+
+        # Truncated mid-second-call: emits prefix, emits valid c1 immediately at second 9,
+        # drops incomplete c2_trunc without leaking raw JSON to content, finishes with length.
+        q = queue.SimpleQueue()
+        stream_tokens = [*prefix, *c1, *c2_trunc]
+        q.put(stream_tokens)
+        out = list(pieces(tok, 2, q, len(stream_tokens), raw=False, tools=tok))
+        contents = "".join(d.get("content", "") for d, _, _ in out)
+        emitted_calls = [tc for d, _, _ in out for tc in d.get("tool_calls", [])]
+        self.assertEqual(contents, "Ok.")
+        self.assertEqual(len(emitted_calls), 1)
+        self.assertEqual(emitted_calls[0]["index"], 0)
+        self.assertEqual(emitted_calls[0]["function"], {"name": "fn1", "arguments": '{"a":1}'})
+        self.assertEqual(out[-1][2], "length")
+
+        # Complete two-call stream reaching EOS emits both calls cleanly and finishes with tool_calls.
+        c2_ok = [9, *enc("fn2"), 32, *enc('{"b":2}')]
+        q2 = queue.SimpleQueue()
+        all_ok = [*prefix, *c1, *c2_ok, 2]
+        q2.put(all_ok)
+        out2 = list(pieces(tok, 2, q2, 100, raw=False, tools=tok))
+        contents2 = "".join(d.get("content", "") for d, _, _ in out2)
+        emitted2 = [tc for d, _, _ in out2 for tc in d.get("tool_calls", [])]
+        self.assertEqual(contents2, "Ok.")
+        self.assertEqual([tc["index"] for tc in emitted2], [0, 1])
+        self.assertEqual([tc["function"]["name"] for tc in emitted2], ["fn1", "fn2"])
+        self.assertEqual(out2[-1][2], "tool_calls")
