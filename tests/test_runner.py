@@ -52,3 +52,34 @@ class Tests(unittest.TestCase):
         for budget in (0, -1, 3, None, True, 1.5):
             with self.subTest(budget=budget), self.assertRaises(ValueError):
                 runner.infer([1, 2], budget)
+
+    def test_drafter_flags(self):
+        import io
+        import os
+        import sys
+        from unittest.mock import patch
+        from run import arguments
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            weights = root / "NemoChonk-Nano-95B-A7B-Preview"
+            drafter = root / "NemoChonk-Nano-95B-A7B-DFlash2"
+            weights.mkdir()
+            drafter.mkdir()
+            (drafter / "model.safetensors").write_bytes(b"ok")
+
+            def parse(*flags):
+                with (
+                    patch.dict(os.environ, {"MODE": "spark", "PROFILE": "auto"}, clear=True),
+                    patch.object(
+                        sys, "argv", ["run", "--binary", "bin", "--weights", str(weights), *flags]
+                    ),
+                    patch("sys.stderr", io.StringIO()),
+                ):
+                    return arguments()
+
+            self.assertEqual(parse().drafter, drafter)
+            self.assertIsNone(parse("--no-drafter").drafter)
+            self.assertEqual(parse("--drafter", str(drafter)).drafter, drafter)
+            with self.assertRaises(SystemExit):
+                parse("--drafter", str(root / "missing"))

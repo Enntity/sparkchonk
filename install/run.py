@@ -49,6 +49,11 @@ class Runner:
             env["NANO_PREFILL"] = str(args.prefill)
         env["NANO_W8A8"] = "0"
         env.pop("NANO_TILED", None)
+        drafter = getattr(args, "drafter", None)
+        if drafter is not None and args.mtp:
+            env["NANO_DFLASH2"] = str(drafter)
+        else:
+            env.pop("NANO_DFLASH2", None)
         sessions.configure(env, args)
         self.child = subprocess.Popen(
             [args.binary, args.weights, str(args.context), args.engine_mode, profile],
@@ -69,6 +74,7 @@ class Runner:
             instance=str(os.getpid()),
             mode=args.mode,
             vision=args.vision,
+            drafter=bool(env.get("NANO_DFLASH2")),
             engine_mode=self.info["mode"],
             port=args.port,
         )
@@ -339,6 +345,17 @@ def arguments():
     p.add_argument("--max-tokens", type=int, default=256)
     p.add_argument("--screen", action=argparse.BooleanOptionalAction)
     p.add_argument("--mtp", action=argparse.BooleanOptionalAction)
+    p.add_argument(
+        "--drafter",
+        type=Path,
+        default=os.getenv("SPARKCHONK_DRAFTER") or None,
+        help="DFlash2 drafter directory (auto-detected beside --weights by default)",
+    )
+    p.add_argument(
+        "--no-drafter",
+        action="store_true",
+        help="Disable DFlash2 speculative drafting and use built-in MTP only",
+    )
     p.add_argument("--vision", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--image", type=Path, action="append")
     p.add_argument("--cache", action="store_true")
@@ -399,6 +416,15 @@ def arguments():
         p.error("--prefill must be 8 or between 128 and 32768")
     if args.mtp and args.cache:
         p.error("--mtp cannot be combined with --cache")
+    if args.no_drafter:
+        args.drafter = None
+    elif args.drafter is not None:
+        if not (args.drafter / "model.safetensors").is_file():
+            p.error(f"Missing DFlash2 drafter weights in {args.drafter}")
+    elif args.mtp:
+        default_drafter = args.weights.parent / "NemoChonk-Nano-95B-A7B-DFlash2"
+        if (default_drafter / "model.safetensors").is_file():
+            args.drafter = default_drafter
     args.sessions = compatible and args.context >= 8
     if args.session_slots is None:
         args.session_slots = (

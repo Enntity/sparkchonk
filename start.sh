@@ -12,6 +12,7 @@ fi
 export SPARKCHONK_HOME=${SPARKCHONK_HOME:-"$root/.work"}
 work=$SPARKCHONK_HOME
 weights=${SPARKCHONK_WEIGHTS:-"${MODEL_ROOT:-$HOME/models/sparkchonk}/NemoChonk-Nano-95B-A7B-Preview"}
+drafter=${SPARKCHONK_DRAFTER:-"${MODEL_ROOT:-$HOME/models/sparkchonk}/NemoChonk-Nano-95B-A7B-DFlash2"}
 atlas=${ATLAS_SOURCE:-"$work/atlas"}
 export MODE=${MODE:-spark} PROFILE=${PROFILE:-auto} PORT=${PORT:-8893}
 export PYTHONPATH="$root/install"
@@ -77,6 +78,7 @@ case "$action" in
   fetch|download|verify)
     flag=()
     if [[ "$action" == verify ]]; then flag=(--check); fi
+    if [[ "${NO_DRAFTER:-0}" != "1" ]]; then flag+=(--drafter "$drafter"); fi
     python3 "$root/install/fetch.py" "$weights" "${flag[@]}"
     ;;
   test)
@@ -86,10 +88,16 @@ case "$action" in
     ;;
   up)
     if [[ ! -x "$bin" || ! -x "$py" ]] || ! cmp -s "$work/installed.json" "$root/install/atlas-source.json"; then build_engine; fi
-    python3 "$root/install/fetch.py" "$weights"
+    fetch_args=()
+    no_drafter=${NO_DRAFTER:-0}
     for opt in "$@";do
-      case "$opt" in --port*|--prompt*|--weights*|--binary*) echo 'Set PORT, MODEL_ROOT or ATLAS_SOURCE before up. Use ask for prompts.' >&2;exit 2;; esac
+      case "$opt" in
+        --port*|--prompt*|--weights*|--binary*) echo 'Set PORT, MODEL_ROOT or ATLAS_SOURCE before up. Use ask for prompts.' >&2;exit 2;;
+        --no-drafter) no_drafter=1 ;;
+      esac
     done
+    if [[ "$no_drafter" != "1" ]]; then fetch_args=(--drafter "$drafter"); fi
+    python3 "$root/install/fetch.py" "$weights" "${fetch_args[@]}"
     exec python3 "$root/install/service.py" up "$py" "$root/install/run.py" --binary "$bin" --weights "$weights" "$@"
     ;;
   serve|ask|bench|vision|batch-images|context|compare|sweep|prose|regression|lanes|full_session|session_speed)

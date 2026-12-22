@@ -1,0 +1,36 @@
+{
+  "py_lru": {
+    "tokens": 512,
+    "ttft_s": 0.083,
+    "decode_tps": 65.81
+  },
+  "sql": {
+    "tokens": 512,
+    "ttft_s": 0.065,
+    "decode_tps": 57.46
+  },
+  "prose": {
+    "tokens": 443,
+    "ttft_s": 0.064,
+    "decode_tps": 50.75
+  },
+  "mean_decode_tps": 58.01,
+  "no_thinking": {
+    "py_lru": {
+      "tokens": 45,
+      "ttft_s": 0.07,
+      "decode_tps": 71.16
+    },
+    "sql": {
+      "tokens": 512,
+      "ttft_s": 0.053,
+      "decode_tps": 77.61
+    },
+    "prose": {
+      "tokens": 371,
+      "ttft_s": 0.053,
+      "decode_tps": 49.77
+    },
+    "mean_decode_tps": 66.18
+  }
+}

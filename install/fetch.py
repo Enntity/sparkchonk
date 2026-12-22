@@ -19,6 +19,14 @@ DIGESTS = {
     "consolidated-00004-of-00004.safetensors": "259048d286b6ba23b26c9664336be73976a7d9f296ac975420152c9a26b5bf54",
 }
 
+DRAFTER_MODEL = "TensorFold/NemoChonk-Nano-95B-A7B-DFlash2"
+DRAFTER_REV = "58774b4a72a121a0ed1dfdb33de1504649b11a3f"
+DRAFTER_DIGESTS = {
+    "LICENSE.md": "6fe2ba6703c7530629e338d7e6cbb5e31a3bce8140872798fd75f21f2f70d38b",
+    "config.json": "2e7da728c699d63ec70df78eb96647f78b66127209450f143bbd6351e3669045",
+    "model.safetensors": "7c0a4ac72bc969c3dcef2f78ad68e23997580f71423c361c5f7cb50af8c071e1",
+}
+
 
 def verify(path, digest):
     with path.open("rb") as f:
@@ -32,9 +40,9 @@ def verify(path, digest):
         raise ValueError(f"Checksum mismatch for {path}. Preserving file for inspection.")
 
 
-def fetch(root, check):
+def _fetch_set(root, model, rev, digests, check):
     root.mkdir(parents=True, exist_ok=True)
-    for name, digest in DIGESTS.items():
+    for name, digest in digests.items():
         path = root / name
         if path.exists() or check:
             verify(path, digest)
@@ -51,7 +59,7 @@ def fetch(root, check):
                     "-",
                     "--output",
                     str(temp),
-                    f"https://huggingface.co/{MODEL}/resolve/{REV}/{name}",
+                    f"https://huggingface.co/{model}/resolve/{rev}/{name}",
                 ],
                 check=True,
             )
@@ -60,9 +68,20 @@ def fetch(root, check):
         print("Verified", name, flush=True)
 
 
+def fetch(root, check):
+    _fetch_set(root, MODEL, REV, DIGESTS, check)
+
+
+def fetch_drafter(root, check):
+    _fetch_set(root, DRAFTER_MODEL, DRAFTER_REV, DRAFTER_DIGESTS, check)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
+    parser.add_argument("--drafter", type=Path, default=None)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     fetch(args.root, args.check)
+    if args.drafter is not None:
+        fetch_drafter(args.drafter, args.check)
