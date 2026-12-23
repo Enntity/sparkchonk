@@ -12,7 +12,21 @@ def tokens(runner, req):
     if type(special) is not bool:
         raise ValueError("Expected boolean add_special_tokens")
     if isinstance(prompt, str):
-        return runner.tok.instruct_tokenizer.tokenizer.encode(prompt, bos=special, eos=False)
+        cache = getattr(runner, "_raw_tok_cache", None)
+        if cache is None:
+            cache = {}
+            runner._raw_tok_cache = cache
+            runner._raw_tok_order = []
+        key = (special, prompt)
+        hit = cache.get(key)
+        if hit is not None:
+            return list(hit)
+        ids = runner.tok.instruct_tokenizer.tokenizer.encode(prompt, bos=special, eos=False)
+        if len(runner._raw_tok_order) >= 32:
+            cache.pop(runner._raw_tok_order.pop(0), None)
+        cache[key] = tuple(ids)
+        runner._raw_tok_order.append(key)
+        return ids
     if isinstance(prompt, list) and all(type(i) is int and 0 <= i < VOCAB for i in prompt):
         return [1, *prompt] if special else prompt
     raise ValueError("Provide text or a flat list of token IDs")

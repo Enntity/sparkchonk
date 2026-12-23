@@ -39,6 +39,8 @@ class Runner:
     model = MODEL
 
     def __init__(self, args):
+        self._encode_cache = {}
+        self._encode_order = []
         self.tok = MistralTokenizer.from_file(args.weights / "tekken.json")
         self.eos = self.tok.instruct_tokenizer.tokenizer.eos_id
         self.args = args
@@ -98,8 +100,17 @@ class Runner:
         return result
 
     def encode(self, messages, effort):
+        key = (effort, json.dumps(messages, sort_keys=True, separators=(",", ":")))
+        cached = self._encode_cache.get(key)
+        if cached is not None:
+            return list(cached)
         req = ChatCompletionRequest(messages=messages, reasoning_effort=effort)
-        return self.tok.encode_chat_completion(req).tokens
+        tokens = self.tok.encode_chat_completion(req).tokens
+        if len(self._encode_order) >= 64:
+            self._encode_cache.pop(self._encode_order.pop(0), None)
+        self._encode_cache[key] = tuple(tokens)
+        self._encode_order.append(key)
+        return tokens
 
     def infer(self, ids, n, *, screen=False, cache=False, serial=False, mtp=False):
         if type(n) is not int or n < 1 or len(ids) + n > self.args.context:
@@ -411,7 +422,7 @@ def arguments():
     if args.lanes > 1 and not (args.mtp and args.screen and args.context >= 8):
         p.error("multiple lanes require MTP and screened head")
     if args.prefill is None:
-        args.prefill = 16384 if args.context > 131072 else 32768
+        args.prefill = 32768 if spark or args.context <= 131072 else 16384
     if args.prefill != 8 and not 128 <= args.prefill <= 32768:
         p.error("--prefill must be 8 or between 128 and 32768")
     if args.mtp and args.cache:

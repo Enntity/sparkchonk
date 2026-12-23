@@ -7,12 +7,12 @@ device allocations.
 
 | | `--mode strict` (Native) | `--mode spark` (default) |
 |---|---|---|
-| Dense projections | Unmodified checkpoint BF16 (dense, GDP, attention, shared experts, bottlenecks, head) | Official MXFP8 on sparse attention, dense FFNs, shared experts, and routed bottlenecks; MSE-optimal NVFP4 (Frobenius norm comp + 8-warp chunk-tiled W4A16 decode) on 32 GDP layers and draft-only MTP |
-| Experts | Unmodified checkpoint MXFP4 (zero-VRAM in-place `w2_col` ReLU²-sparse FC2 decode, grouped `down_col` BF16 prefill) | Unmodified checkpoint MXFP4 (hybrid SM121 W4A8 up + 365-TFLOPs W4A4 `down_col` prefill, zero-VRAM `w2_col` ReLU²-sparse FC2 decode) |
-| Prompt | Up to 32,768 rows (`16,384` on `auto`), chunked TC GDP, `cp.async` online MQA, 2-pass bit-exact top-2048 selector, SRPF packed prefill (`quantum=6144`) | Up to 32,768 rows (`16,384` on `auto`), load-time pinned W8A8/W4A4 + 2-term early GDP (`<10`) / 1-term deep GDP (`>=10`) W4A4 prefill, chunked TC GDP, `cp.async` online MQA, 2-pass bit-exact selector, SRPF packed prefill (`quantum=8192`) |
-| Vocabulary | Dual 0-ULP mathematically certified LM head (`433 MiB` block-64 AffQ4 sidecar for greedy linear MTP + `805 MiB` INT8 sidecar for Tree-MTP and sampled verification, both BF16-refined with exact BF16 overflow fallback); full BF16 head for echo | Dual 0-ULP mathematically certified LM head (`433 MiB` block-64 AffQ4 sidecar for greedy + `805 MiB` INT8 sidecar for sampled verification, both BF16-refined with exact BF16 overflow fallback; set `NANO_CERT_HEAD=0` for legacy Q2 target screen); full BF16 head for echo |
-| Speculation | Greedy C=1: in-graph adaptive Dynamic Beam Tree-MTP (`(B=2, D=3, S=8)` ↔ `(B=1, D=7, S=8)`) on built-in `mtp_layers.0` (zero external weights). Concurrency: batched built-in MTP (`K=2` at C=2, `K=1` at C=3..4, `K=2` at C=5..8, `K=1` at C=9..16). Sampled C=1 (`temperature > 0`): CUDA-graph Tree-DFlash2 (`S=6, tau=1.55`, 0.000000-KL exact rejection sampling) when drafter is present | Greedy C=1: adaptive built-in MTP (`K=1..7`) with MSE-NVFP4 `mtp_layers.0` + O(1) top-64 split 131K/65K Q2 draft head. Concurrency: batched built-in MTP (`K=2` at C=2, `K=1` at C=3..16). Sampled C=1 (`temperature > 0`): CUDA-graph Tree-DFlash2 (`S=6, tau=1.55`, 0.000000-KL exact rejection sampling) when drafter is present |
-| KV cache | Pure BF16 dynamic shared pool (`1M` context, up to 32 resident slots) | Pure BF16 dynamic shared pool (`1M` context, up to 32 resident slots) |
+| Dense projections | Unmodified checkpoint BF16 (dense, GDP, attention, shared experts, bottlenecks, head) | Official MXFP8 on sparse attention, dense FFNs, shared experts, routed bottlenecks, and draft-only `mtp_layers.0`; MSE-optimal NVFP4 (Frobenius norm comp + hardware FP16-MMA chunk-tiled W4A16 decode) on 32 GDP layers |
+| Experts | Unmodified checkpoint MXFP4 (zero-VRAM in-place `w2_col` 128B-aligned ReLU²-sparse FC2 decode, grouped `down_col` BF16 prefill) | Unmodified checkpoint MXFP4 (hybrid SM121 W4A8 up + 365-TFLOPs W4A4 `down_col` prefill, zero-VRAM `w2_col` 128B-aligned ReLU²-sparse FC2 decode) |
+| Prompt | Up to 32,768 rows (`16,384` on `auto`), 16-warp `cp.async` WY TC GDP, `cp.async` online MQA, 2-pass bit-exact top-2048 selector, SRPF packed prefill (`quantum=8192`) | Up to 32,768 rows (`32,768` on `auto`), arbitrary-`m` fused transition+quantize (`fuse_ffn_nv4` on all 36 `shared_experts.w1`), 2-term early GDP (`<7`) / 1-term deep GDP (`>=7`) W4A4 prefill, 16-warp `cp.async` WY TC GDP, `cp.async` online MQA, u8 rank indexer + 8-warp histogram top-2048 selector, SRPF packed prefill (`quantum=8192`) |
+| Vocabulary | Dual 0-ULP mathematically certified LM head (`433 MiB` block-64 AffQ4 sidecar for greedy linear MTP + `805 MiB` INT8 sidecar for Tree-MTP and sampled verification, both BF16-refined with exact BF16 overflow fallback); full BF16 head for echo | Dual 0-ULP mathematically certified LM head (`433 MiB` block-64 AffQ4 sidecar for greedy + `805 MiB` INT8 sidecar for sampled & Tree-DFlash2 verification, both BF16-refined with exact BF16 overflow fallback; set `NANO_CERT_HEAD=0` for legacy Q2 target screen); full BF16 head for echo |
+| Speculation | Greedy C=1: in-graph adaptive Dynamic Beam Tree-MTP (`(B=2, D=3, S=8)` ↔ `(B=1, D=7, S=8)`) with zero-SMEM G64 Q2 draft head on built-in `mtp_layers.0` (zero external weights). Concurrency: batched built-in MTP (`K=2` at C=2, `K=1` at C=3..4, `K=2` at C=5..8, `K=1` at C=9..16). Sampled C=1 (`temperature > 0`): CUDA-graph Tree-DFlash2 (`S=6, tau=1.55`, 0.000000-KL exact rejection sampling) when drafter is present | Greedy C=1: adaptive built-in MXFP8 MTP (`K=1..7` via ratio-EMA) with zero-SMEM G64 Q2 draft head over 196K/131K Tekken CDF vocab, plus 3-round hysteresis (`p_hat >= 0.80`, `streak >= 3`) adaptive switch into `Tree-DFlash2 S=8` on predictable streams. Concurrency: batched built-in MTP (`K=2` at C=2, `K=1` at C=3..16). Sampled C=1 (`temperature > 0`): CUDA-graph Tree-DFlash2 (`S=6, tau=1.55`, 0.000000-KL exact rejection sampling) when drafter is present |
+| KV cache | Pure BF16 dynamic shared pool (`1M` context, `3.67M` pool tokens on `auto`, up to 32 resident slots) | FP8 E4M3 dynamic shared pool (`768 B/tok`, `1M` context, `6.03M` pool tokens on `auto`, u8 rank indexer + 16-head TC decode MQA, up to 32 resident slots) |
 | Active lanes | 1–32 (default `auto`: 16 active lanes, 32 resident slots) | 1–32 (default `auto`: 16 active lanes, 32 resident slots) |
 | Native recipe | `fidelity draft` | `flash draft` |
 
@@ -23,9 +23,12 @@ evaluation, and lossless target-verified MTP. Pass `--no-screen --no-mtp --prefi
 with `--mode strict` to force the unaccelerated single-lane reference path.
 
 **Spark** constructs device-only MXFP8 and MSE-optimal NVFP4 copies of dense
-projections, frees the replaced buffers, and uses 2-term W4A4 on early GDP
-layers (`< 10`), 1-term W4A4 on deep GDP layers (`>= 10`), and hybrid W4A8 up +
-W4A4 `down_col` on routed experts during wide prefill. Prompt NLL remains inside the green fidelity band (`+0.0119` short / `+0.0055` 32K vs Strict Native), while all target verification checks against the active target recipe.
+projections, frees the replaced buffers, stores the dynamic KV pool in FP8 E4M3
+(`768 B/tok`), and uses 2-term W4A4 on early GDP layers (`< 7`), 1-term W4A4 on
+deep GDP layers (`>= 7`), and hybrid W4A8 up + W4A4 `down_col` on routed experts
+during wide prefill. Prompt NLL remains inside the green fidelity band (`+0.0127`
+short / `+0.0114` 32K vs Strict Native), while all target verification checks
+against the active target recipe.
 
 Use `./start.sh --mode spark up --no-screen --no-mtp` for the accelerated
 trunk with a full vocabulary. Default Spark and Strict chat both cache exact

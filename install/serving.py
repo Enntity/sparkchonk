@@ -70,7 +70,10 @@ class Dispatch:
     def execute(self, group):
         r = self.runner
         bodies = [j.body for j in group]
-        r.child.stdin.write(json.dumps(bodies if len(group) > 1 else bodies[0]) + "\n")
+        r.child.stdin.write(
+            json.dumps(bodies if len(group) > 1 else bodies[0], separators=(",", ":"))
+            + "\n"
+        )
         r.child.stdin.flush()
         while True:
             event = r.read()

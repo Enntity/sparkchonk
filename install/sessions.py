@@ -83,7 +83,12 @@ def run(dispatch):
                         "req": job.body,
                     }
                 )
-                if idle and r.args.lanes > 1 and dispatch.window > 0:
+                if (
+                    idle
+                    and r.args.lanes > 1
+                    and dispatch.window > 0
+                    and job.body.get("max_tokens", 256) > 1
+                ):
                     now = time.monotonic()
                     if coalesce is None:
                         coalesce = now + min(dispatch.window, 0.003)
