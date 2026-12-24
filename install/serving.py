@@ -229,7 +229,12 @@ class Handler(BaseHTTPRequestHandler):
                     not raw
                     and isinstance(req, dict)
                     and any(
-                        isinstance(m, dict) and isinstance(m.get("content"), list)
+                        isinstance(m, dict)
+                        and isinstance(m.get("content"), list)
+                        and any(
+                            isinstance(p, dict) and p.get("type") == "image_url"
+                            for p in m["content"]
+                        )
                         for m in (req.get("messages") or [])
                     )
                 ):

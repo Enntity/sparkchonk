@@ -110,3 +110,91 @@ class Protocol(unittest.TestCase):
         self.assertEqual(ch["message"]["content"], "Working.")
         self.assertEqual(len(ch["message"]["tool_calls"]), 1)
         self.assertEqual(ch["message"]["tool_calls"][0]["function"]["name"], "edit_a")
+
+    def test_tool_conversations_accept_text_parts_and_user_images(self):
+        from test_vision import image_part
+
+        # OpenAI content-part lists of text blocks (e.g., OMP system-reminder + prompt, tool parts).
+        msgs = [
+            {"role": "system", "content": [{"type": "text", "text": "You are helpful."}]},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "<system-reminder>Today</system-reminder>"},
+                    {"type": "text", "text": "Yo"},
+                ],
+            },
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "abcdef123",
+                        "type": "function",
+                        "function": {"name": "read", "arguments": '{"path":"a"}'},
+                    }
+                ],
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "abcdef123",
+                "content": [{"type": "text", "text": "contents"}],
+            },
+        ]
+        self.assertEqual(tool_calls.messages_ok(msgs), 0)
+
+        # User inline images remain validated and allowed alongside tools when vision is enabled.
+        img_msgs = [
+            {
+                "role": "user",
+                "content": [image_part(), {"type": "text", "text": "Inspect this"}],
+            }
+        ]
+        self.assertEqual(tool_calls.messages_ok(img_msgs, vision_enabled=True), 1)
+        with self.assertRaises(ValueError):
+            tool_calls.messages_ok(img_msgs, vision_enabled=False)
+
+        # Reject empty lists, non-user images, unsupported parts, and None on user/tool messages.
+        for bad in [
+            [{"role": "user", "content": []}],
+            [{"role": "user", "content": None}],
+            [{"role": "tool", "tool_call_id": "abcdef123", "content": None}],
+            [{"role": "system", "content": [image_part()]}],
+            [{"role": "assistant", "content": [image_part()]}],
+            [{"role": "tool", "tool_call_id": "abcdef123", "content": [image_part()]}],
+            [{"role": "user", "content": [{"type": "audio_url"}]}],
+        ]:
+            with self.subTest(bad=bad), self.assertRaises((TypeError, ValueError)):
+                tool_calls.messages_ok(bad)
+
+        # Runner.prepare preserves session scope for text-part tool requests.
+        encoded_reqs = []
+        self.r.args.sessions = True
+        self.r.tok = SimpleNamespace(
+            instruct_tokenizer=SimpleNamespace(tokenizer=Tokens()),
+            encode_chat_completion=lambda req: (
+                encoded_reqs.append(req),
+                SimpleNamespace(tokens=[1, 7, 8], images=[]),
+            )[1],
+        )
+        body = self.r.prepare(
+            {
+                "session_id": "omp-session-1",
+                "tools": [
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": "read",
+                            "description": "Read a file",
+                            "parameters": {"type": "object", "properties": {}},
+                        },
+                    }
+                ],
+                "messages": msgs[:2],
+                "max_tokens": 16,
+            }
+        )
+        self.assertEqual(body["ids"], [1, 7, 8])
+        self.assertEqual(body["scope"], "omp-session-1")
+        self.assertNotIn("images", body)
+        self.assertEqual(len(encoded_reqs), 1)
