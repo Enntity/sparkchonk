@@ -1,0 +1,131 @@
+{
+  "reasoning": {
+    "request": [
+      {
+        "mode": "max_effort",
+        "path": "/v1/chat/completions",
+        "body": {
+          "model": "sparkchonk-nano",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Calculate 286 times 13. Return only the number."
+            }
+          ],
+          "temperature": 0,
+          "max_tokens": 2048,
+          "reasoning_effort": "max"
+        }
+      },
+      {
+        "mode": "thinking_off",
+        "path": "/v1/chat/completions",
+        "body": {
+          "model": "sparkchonk-nano",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Calculate 286 times 13. Return only the number."
+            }
+          ],
+          "temperature": 0,
+          "max_tokens": 256,
+          "chat_template_kwargs": {
+            "enable_thinking": false
+          }
+        }
+      }
+    ],
+    "response": [
+      {
+        "mode": "max_effort",
+        "response": {
+          "id": "chatcmpl-1798151809830018694",
+          "object": "chat.completion",
+          "created": 1798151809,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "3718",
+                "reasoning": "I need calculate 286*13. 286*10=2860, *3=858, sum 3718. I'll return only number. Ensure no extra."
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 27,
+            "completion_tokens": 41,
+            "total_tokens": 68,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "prompt": 27,
+            "cached": 0,
+            "cache_source": "cold",
+            "joined": false,
+            "peak_lanes": 1,
+            "admission_s": 2.8049e-05,
+            "ttft_s": 0.064255187,
+            "elapsed_s": 0.361562638,
+            "drafted": 84,
+            "accepted": 30,
+            "decode_tps": 134.5408595225553
+          }
+        }
+      },
+      {
+        "mode": "thinking_off",
+        "response": {
+          "id": "chatcmpl-1798151809941873389",
+          "object": "chat.completion",
+          "created": 1798151809,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "3718"
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 29,
+            "completion_tokens": 3,
+            "total_tokens": 32,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "prompt": 29,
+            "cached": 0,
+            "cache_source": "cold",
+            "joined": false,
+            "peak_lanes": 1,
+            "admission_s": 1.2272e-05,
+            "ttft_s": 0.079681182,
+            "elapsed_s": 0.105149781,
+            "drafted": 7,
+            "accepted": 1,
+            "decode_tps": 78.52807294189996
+          }
+        }
+      }
+    ],
+    "check": {
+      "description": "Verify remaining NemoChonk-Nano-95B-A7B-Preview reasoning controls beyond the low/high probes in capabilities.json: reasoning_effort=max and chat_template_kwargs.enable_thinking=false, captured on the identical running SparkChonk 0.8.0 Spark server instance (commit d501f0e69eff915affee90b8ce74466933385f15, Atlas 25c512e415994fe68c5dfaae94a5889d1e5fd799).",
+      "expected": {
+        "max_effort": "content == 3718 and non-empty message.reasoning",
+        "thinking_off": "content == 3718 and no message.reasoning"
+      },
+      "passed": true
+    }
+  }
+}

@@ -1,0 +1,624 @@
+{
+  "version": 1,
+  "profile": "NemoChonk-Nano-95B-A7B-Preview",
+  "result_sha256": "7f4f2e57e1b7009a818b3b9aa3f0f458d13eb3a3e735a47c6acf701e35fa8d31",
+  "build_revision": "d501f0e69eff915affee90b8ce74466933385f15",
+  "nonce": "9a58eabc39b5555e20e13c7b96b9dba4",
+  "checks": {
+    "text": [
+      {
+        "path": "/v1/chat/completions",
+        "request": {
+          "model": "sparkchonk-nano",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with exactly 9a58eabc"
+            }
+          ],
+          "temperature": 0,
+          "max_tokens": 2048
+        },
+        "response": {
+          "id": "chatcmpl-1798154244846247296",
+          "object": "chat.completion",
+          "created": 1798154244,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "9a58eabc",
+                "reasoning": "I need to respond exactly 9a58eabc. Should comply. No extra."
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 24,
+            "completion_tokens": 26,
+            "total_tokens": 50,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "prompt": 24,
+            "cached": 0,
+            "cache_source": "cold",
+            "joined": false,
+            "peak_lanes": 1,
+            "admission_s": 2.9217e-05,
+            "ttft_s": 0.109253512,
+            "elapsed_s": 0.439801329,
+            "drafted": 48,
+            "accepted": 19,
+            "decode_tps": 75.63202270369251
+          }
+        }
+      }
+    ],
+    "chat": [
+      {
+        "path": "/v1/chat/completions",
+        "request": {
+          "model": "sparkchonk-nano",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Remember 9a58eabc. Reply only OK."
+            }
+          ],
+          "temperature": 0,
+          "max_tokens": 2048
+        },
+        "response": {
+          "id": "chatcmpl-1798154245456952261",
+          "object": "chat.completion",
+          "created": 1798154245,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "OK",
+                "reasoning": "I need to respond only OK. User asks remember token. I can just OK. No need to discuss memory."
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 27,
+            "completion_tokens": 27,
+            "total_tokens": 54,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "prompt": 27,
+            "cached": 0,
+            "cache_source": "cold",
+            "joined": false,
+            "peak_lanes": 1,
+            "admission_s": 3.0401e-05,
+            "ttft_s": 0.111897016,
+            "elapsed_s": 0.604763824,
+            "drafted": 56,
+            "accepted": 16,
+            "decode_tps": 52.75258868720574
+          }
+        }
+      },
+      {
+        "path": "/v1/chat/completions",
+        "request": {
+          "model": "sparkchonk-nano",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Remember 9a58eabc. Reply only OK."
+            },
+            {
+              "role": "assistant",
+              "content": "OK",
+              "reasoning": "I need to respond only OK. User asks remember token. I can just OK. No need to discuss memory."
+            },
+            {
+              "role": "user",
+              "content": "Repeat only the code."
+            }
+          ],
+          "temperature": 0,
+          "max_tokens": 2048
+        },
+        "response": {
+          "id": "chatcmpl-1798154246428166023",
+          "object": "chat.completion",
+          "created": 1798154246,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "9a58eabc",
+                "reasoning": "I should respond to user \"Repeat only the code.\" Context: user earlier \"Remember 9a58eabc. Reply only OK.\" assistant OK. Now asks repeat only code. I'll output 9a58eabc only. This is benign. Respond exactly code."
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 36,
+            "completion_tokens": 64,
+            "total_tokens": 100,
+            "prompt_tokens_details": {
+              "cached_tokens": 26
+            }
+          },
+          "timings": {
+            "prompt": 36,
+            "cached": 26,
+            "cache_source": "device",
+            "joined": false,
+            "peak_lanes": 1,
+            "admission_s": 3.5201e-05,
+            "ttft_s": 0.093602342,
+            "elapsed_s": 0.964511177,
+            "drafted": 125,
+            "accepted": 47,
+            "decode_tps": 72.3382258488628
+          }
+        }
+      }
+    ],
+    "tools": [
+      {
+        "path": "/v1/chat/completions",
+        "request": {
+          "model": "sparkchonk-nano",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Use lookup with key 9a58eabc. Reply only with the returned value."
+            }
+          ],
+          "temperature": 0,
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "response": {
+          "id": "chatcmpl-1798154247089379568",
+          "object": "chat.completion",
+          "created": 1798154247,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "reasoning": "I should call the lookup tool with key 9a58eabc. Then respond only returned value.",
+                "tool_calls": [
+                  {
+                    "id": "J9T4loFCa",
+                    "type": "function",
+                    "function": {
+                      "name": "lookup",
+                      "arguments": "{\"key\": \"9a58eabc\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 85,
+            "completion_tokens": 37,
+            "total_tokens": 122,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "prompt": 85,
+            "cached": 0,
+            "cache_source": "cold",
+            "joined": false,
+            "peak_lanes": 1,
+            "admission_s": 3.0401e-05,
+            "ttft_s": 0.152326786,
+            "elapsed_s": 0.654927603,
+            "drafted": 76,
+            "accepted": 27,
+            "decode_tps": 71.6274203748459
+          }
+        }
+      },
+      {
+        "path": "/v1/chat/completions",
+        "request": {
+          "model": "sparkchonk-nano",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Use lookup with key 9a58eabc. Reply only with the returned value."
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "reasoning": "I should call the lookup tool with key 9a58eabc. Then respond only returned value.",
+              "tool_calls": [
+                {
+                  "id": "J9T4loFCa",
+                  "type": "function",
+                  "function": {
+                    "name": "lookup",
+                    "arguments": "{\"key\": \"9a58eabc\"}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "J9T4loFCa",
+              "content": "39b5555e"
+            }
+          ],
+          "temperature": 0,
+          "max_tokens": 2048,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "response": {
+          "id": "chatcmpl-1798154247425468885",
+          "object": "chat.completion",
+          "created": 1798154247,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "39b5555e",
+                "reasoning": "I need to respond only returned value."
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 106,
+            "completion_tokens": 16,
+            "total_tokens": 122,
+            "prompt_tokens_details": {
+              "cached_tokens": 84
+            }
+          },
+          "timings": {
+            "prompt": 106,
+            "cached": 84,
+            "cache_source": "device",
+            "joined": false,
+            "peak_lanes": 1,
+            "admission_s": 3.4001e-05,
+            "ttft_s": 0.104664506,
+            "elapsed_s": 0.329648733,
+            "drafted": 36,
+            "accepted": 11,
+            "decode_tps": 66.67134047579255
+          }
+        }
+      }
+    ],
+    "reasoning": [
+      {
+        "path": "/v1/chat/completions",
+        "request": {
+          "model": "sparkchonk-nano",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Calculate 547 times 13. Return only the number."
+            }
+          ],
+          "temperature": 0,
+          "max_tokens": 2048,
+          "reasoning_effort": "low"
+        },
+        "response": {
+          "id": "chatcmpl-1798154248089993087",
+          "object": "chat.completion",
+          "created": 1798154248,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "7111",
+                "reasoning": "I need to calculate 547*13 = 547*10 5470 + *3 1641 = 7111. Return only number."
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 27,
+            "completion_tokens": 36,
+            "total_tokens": 63,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "prompt": 27,
+            "cached": 0,
+            "cache_source": "cold",
+            "joined": false,
+            "peak_lanes": 1,
+            "admission_s": 2.8673e-05,
+            "ttft_s": 0.112509242,
+            "elapsed_s": 0.659048872,
+            "drafted": 67,
+            "accepted": 25,
+            "decode_tps": 64.03927195544814
+          }
+        }
+      },
+      {
+        "path": "/v1/chat/completions",
+        "request": {
+          "model": "sparkchonk-nano",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Calculate 547 times 13. Return only the number."
+            }
+          ],
+          "temperature": 0,
+          "max_tokens": 2048,
+          "reasoning_effort": "high"
+        },
+        "response": {
+          "id": "chatcmpl-1798154248768431739",
+          "object": "chat.completion",
+          "created": 1798154248,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "7111",
+                "reasoning": "I need calculate 547*13. 547*10=5470, *3=1641, sum 7111. Return only number. Make sure no extra."
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 27,
+            "completion_tokens": 41,
+            "total_tokens": 68,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "prompt": 27,
+            "cached": 0,
+            "cache_source": "cold",
+            "joined": false,
+            "peak_lanes": 1,
+            "admission_s": 2.7376e-05,
+            "ttft_s": 0.11357352,
+            "elapsed_s": 0.671416385,
+            "drafted": 87,
+            "accepted": 31,
+            "decode_tps": 71.70478016242083
+          }
+        }
+      }
+    ],
+    "context": [
+      {
+        "path": "/v1/completions",
+        "request": {
+          "model": "sparkchonk-nano",
+          "repeat_token": 42,
+          "count": 1048575,
+          "add_special_tokens": false,
+          "max_tokens": 1,
+          "temperature": 0
+        },
+        "response": {
+          "id": "cmpl-1798155389911555959",
+          "object": "text_completion",
+          "created": 1798155389,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "text": "\n",
+              "finish_reason": "length",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 1048575,
+            "completion_tokens": 1,
+            "total_tokens": 1048576,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "prompt": 1048575,
+            "cached": 0,
+            "ttft_s": 1140.561596652,
+            "elapsed_s": 1140.561597004,
+            "decode_tps": 0.0
+          }
+        }
+      }
+    ],
+    "vision": [
+      {
+        "path": "/v1/chat/completions",
+        "request": {
+          "model": "sparkchonk-nano",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Which color fills the image? Reply only red, green, blue or yellow."
+                },
+                {
+                  "type": "image_url",
+                  "image_url": {
+                    "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOAAAADgCAIAAACVT/22AAACoElEQVR4nO3OQQ2AABAEsfNvGhSw3+HRpAJ6dw/8WD+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QA+vUPGR252103GAAAAAElFTkSuQmCC"
+                  }
+                }
+              ]
+            }
+          ],
+          "temperature": 0,
+          "max_tokens": 2048
+        },
+        "response": {
+          "id": "chatcmpl-1798155400261733252",
+          "object": "chat.completion",
+          "created": 1798155400,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "blue",
+                "reasoning": "I'll respond only one of red green blue yellow. Image solid blue. Respond blue."
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 103,
+            "completion_tokens": 22,
+            "total_tokens": 125,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "prompt": 103,
+            "cached": 0,
+            "ttft_s": 9.721250106000001,
+            "elapsed_s": 10.168423634,
+            "drafted": 28,
+            "accepted": 13,
+            "decode_tps": 46.96163499195328,
+            "vision_s": 9.568331061
+          }
+        }
+      },
+      {
+        "path": "/v1/chat/completions",
+        "request": {
+          "model": "sparkchonk-nano",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Which color fills the image? Reply only red, green, blue or yellow."
+                },
+                {
+                  "type": "image_url",
+                  "image_url": {
+                    "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOAAAADgCAIAAACVT/22AAACoklEQVR4nO3OQQ2AABAEsfOvETEoYL/Do0kF9O45+K9+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBDP0Ahn4AQz+AoR/A0A9g6Acw9AMY+gEM/QCGfgBDP4ChH8DQD2DoBzD0Axj6AQz9AIZ+AEM/gKEfwNAPYOgHMPQDGPoBfHsB4gN52d2cyKoAAAAASUVORK5CYII="
+                  }
+                }
+              ]
+            }
+          ],
+          "temperature": 0,
+          "max_tokens": 2048
+        },
+        "response": {
+          "id": "chatcmpl-1798155400732468109",
+          "object": "chat.completion",
+          "created": 1798155400,
+          "model": "sparkchonk-nano",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "green",
+                "reasoning": "I'll respond with only one color. Image green."
+              },
+              "finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 103,
+            "completion_tokens": 15,
+            "total_tokens": 118,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "prompt": 103,
+            "cached": 0,
+            "ttft_s": 0.179286721,
+            "elapsed_s": 0.462572125,
+            "drafted": 19,
+            "accepted": 9,
+            "decode_tps": 49.42012473046441,
+            "vision_s": 0.031113692
+          }
+        }
+      }
+    ]
+  }
+}
