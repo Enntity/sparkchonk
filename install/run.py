@@ -35,6 +35,20 @@ def answer(tokenizer, ids):
     return tokenizer.decode(visible).strip()
 
 
+def thought(tokenizer, ids):
+    # Extract internal reasoning between Tekken [THINK] (34) and [/THINK] (35).
+    hidden = []
+    thinking = False
+    for token in ids:
+        if token == 34:
+            thinking = True
+        elif token == 35:
+            thinking = False
+        elif thinking and token != 2:
+            hidden.append(token)
+    return tokenizer.decode(hidden).strip() if hidden else ""
+
+
 class Runner:
     model = MODEL
 
@@ -313,6 +327,9 @@ class Runner:
         tokens = result.pop("ids")
         request = request or {}
         message = {"role": "assistant", "content": answer(self.tok, tokens)}
+        reasoning = thought(self.tok, tokens)
+        if reasoning:
+            message["reasoning"] = reasoning
         reason = (
             "stop"
             if not request.get("ignore_eos") and tokens[-1] == self.eos
@@ -447,9 +464,14 @@ def arguments():
         if not (args.drafter / "model.safetensors").is_file():
             p.error(f"Missing DFlash2 drafter weights in {args.drafter}")
     elif args.mtp:
-        default_drafter = args.weights.parent / "NemoChonk-Nano-95B-A7B-DFlash2"
-        if (default_drafter / "model.safetensors").is_file():
-            args.drafter = default_drafter
+        for name in (
+            "NemoChonk-Nano-95B-A7B-DFlash2-tlwu",
+            "NemoChonk-Nano-95B-A7B-DFlash2",
+        ):
+            default_drafter = args.weights.parent / name
+            if (default_drafter / "model.safetensors").is_file():
+                args.drafter = default_drafter
+                break
     args.sessions = compatible and args.context >= 8
     if args.session_slots is None:
         args.session_slots = (

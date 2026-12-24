@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from fetch import verify
-from run import answer
+from run import answer, thought
 
 
 class Tokenizer:
@@ -19,6 +19,30 @@ class Tests(unittest.TestCase):
         self.assertEqual(answer(Tokenizer(), [34, 17, 21, 35, 65, 99]), "65,99")
         self.assertEqual(answer(Tokenizer(), [34, 17, 21]), "")
         self.assertEqual(answer(Tokenizer(), [70, 71]), "70,71")
+        self.assertEqual(thought(Tokenizer(), [34, 17, 21, 35, 65, 99]), "17,21")
+        self.assertEqual(thought(Tokenizer(), [34, 17, 21, 2]), "17,21")
+        self.assertEqual(thought(Tokenizer(), [70, 71]), "")
+
+    def test_non_streaming_response_includes_reasoning(self):
+        from run import Runner
+
+        runner = Runner.__new__(Runner)
+        runner.tok = Tokenizer()
+        runner.eos = 2
+        resp = runner.response(
+            {"prompt": 4, "cached": 0, "ids": [34, 17, 21, 35, 65, 99, 2]},
+            "sparkchonk-nano",
+            {},
+        )
+        msg = resp["choices"][0]["message"]
+        self.assertEqual(msg["content"], "65,99")
+        self.assertEqual(msg["reasoning"], "17,21")
+        resp_plain = runner.response(
+            {"prompt": 4, "cached": 0, "ids": [65, 99, 2]},
+            "sparkchonk-nano",
+            {},
+        )
+        self.assertNotIn("reasoning", resp_plain["choices"][0]["message"])
 
     def test_bad_file(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -63,10 +87,11 @@ class Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             weights = root / "NemoChonk-Nano-95B-A7B-Preview"
-            drafter = root / "NemoChonk-Nano-95B-A7B-DFlash2"
+            legacy = root / "NemoChonk-Nano-95B-A7B-DFlash2"
+            drafter = root / "NemoChonk-Nano-95B-A7B-DFlash2-tlwu"
             weights.mkdir()
-            drafter.mkdir()
-            (drafter / "model.safetensors").write_bytes(b"ok")
+            legacy.mkdir()
+            (legacy / "model.safetensors").write_bytes(b"ok")
 
             def parse(*flags):
                 with (
@@ -78,6 +103,9 @@ class Tests(unittest.TestCase):
                 ):
                     return arguments()
 
+            self.assertEqual(parse().drafter, legacy)
+            drafter.mkdir()
+            (drafter / "model.safetensors").write_bytes(b"ok")
             self.assertEqual(parse().drafter, drafter)
             self.assertIsNone(parse("--no-drafter").drafter)
             self.assertEqual(parse("--drafter", str(drafter)).drafter, drafter)

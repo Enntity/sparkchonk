@@ -19,12 +19,12 @@ DIGESTS = {
     "consolidated-00004-of-00004.safetensors": "259048d286b6ba23b26c9664336be73976a7d9f296ac975420152c9a26b5bf54",
 }
 
-DRAFTER_MODEL = "TensorFold/NemoChonk-Nano-95B-A7B-DFlash2"
-DRAFTER_REV = "58774b4a72a121a0ed1dfdb33de1504649b11a3f"
+DRAFTER_MODEL = "tlwu/NemoChonk-Nano-95B-A7B-DFlash2"
+DRAFTER_REV = "9ab9d4aa5aa89e631f4f2e8b640e96e03943abd6"
 DRAFTER_DIGESTS = {
-    "LICENSE.md": "6fe2ba6703c7530629e338d7e6cbb5e31a3bce8140872798fd75f21f2f70d38b",
-    "config.json": "2e7da728c699d63ec70df78eb96647f78b66127209450f143bbd6351e3669045",
-    "model.safetensors": "7c0a4ac72bc969c3dcef2f78ad68e23997580f71423c361c5f7cb50af8c071e1",
+    "README.md": "a4261a7a52066295f6952b13d910813ffecfa865",
+    "config.json": "0fe04eac3c148445bcd13c8a433a2bc02abe501b",
+    "model.safetensors": "928390b772c95b052c76b27d497ac7e5ba568f4556c11dc439517a38f58bcf53",
 }
 
 

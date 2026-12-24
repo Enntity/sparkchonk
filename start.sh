@@ -12,7 +12,7 @@ fi
 export SPARKCHONK_HOME=${SPARKCHONK_HOME:-"$root/.work"}
 work=$SPARKCHONK_HOME
 weights=${SPARKCHONK_WEIGHTS:-"${MODEL_ROOT:-$HOME/models/sparkchonk}/NemoChonk-Nano-95B-A7B-Preview"}
-drafter=${SPARKCHONK_DRAFTER:-"${MODEL_ROOT:-$HOME/models/sparkchonk}/NemoChonk-Nano-95B-A7B-DFlash2"}
+drafter=${SPARKCHONK_DRAFTER:-"${MODEL_ROOT:-$HOME/models/sparkchonk}/NemoChonk-Nano-95B-A7B-DFlash2-tlwu"}
 atlas=${ATLAS_SOURCE:-"$work/atlas"}
 export MODE=${MODE:-spark} PROFILE=${PROFILE:-auto} PORT=${PORT:-8893}
 export PYTHONPATH="$root/install"
