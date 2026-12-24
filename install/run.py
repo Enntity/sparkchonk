@@ -30,7 +30,7 @@ def answer(tokenizer, ids):
             thinking = True
         elif token == 35:
             thinking = False
-        elif not thinking:
+        elif not thinking and token != 2:
             visible.append(token)
     return tokenizer.decode(visible).strip()
 
