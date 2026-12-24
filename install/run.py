@@ -114,7 +114,15 @@ class Runner:
         return result
 
     def encode(self, messages, effort):
-        key = (effort, json.dumps(messages, sort_keys=True, separators=(",", ":")))
+        if all(
+            isinstance(m, dict)
+            and set(m) <= {"role", "content"}
+            and isinstance(m.get("content"), str)
+            for m in messages
+        ):
+            key = (effort, tuple((m.get("role"), m.get("content")) for m in messages))
+        else:
+            key = (effort, json.dumps(messages, sort_keys=True, separators=(",", ":")))
         cached = self._encode_cache.get(key)
         if cached is not None:
             return list(cached)

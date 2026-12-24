@@ -76,11 +76,14 @@ def run(dispatch):
                     break
                 sequence += 1
                 pending[sequence] = job
+                scope = job.body.pop("scope", None)
+                from serving import encode_wire
+
                 new.append(
                     {
                         "tag": sequence,
-                        "scope": job.body.pop("scope", None),
-                        "req": job.body,
+                        "scope": scope,
+                        "req": encode_wire(job.body),
                     }
                 )
                 if (
