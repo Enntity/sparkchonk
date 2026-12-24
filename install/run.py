@@ -241,23 +241,26 @@ class Runner:
         effort = request.get("reasoning_effort", self.args.effort)
         if effort not in ("low", "high", "max"):
             raise ValueError("Invalid reasoning_effort")
-        normalized = [
-            {**m, "content": " "}
-            if m.get("role") == "assistant"
-            and not m.get("tool_calls")
-            and (
-                m.get("content") == ""
-                or (
-                    isinstance(m.get("content"), list)
-                    and all(
-                        p.get("type") == "text" and p.get("text") == ""
-                        for p in m["content"]
+        normalized = []
+        for m in messages:
+            if m.get("role") == "assistant":
+                m = {
+                    k: v
+                    for k, v in m.items()
+                    if k not in ("reasoning", "reasoning_content")
+                }
+                if not m.get("tool_calls") and (
+                    m.get("content") == ""
+                    or (
+                        isinstance(m.get("content"), list)
+                        and all(
+                            p.get("type") == "text" and p.get("text") == ""
+                            for p in m["content"]
+                        )
                     )
-                )
-            )
-            else m
-            for m in messages
-        ]
+                ):
+                    m = {**m, "content": " "}
+            normalized.append(m)
         try:
             if tools:
                 req = ChatCompletionRequest(

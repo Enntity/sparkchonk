@@ -44,6 +44,34 @@ class Tests(unittest.TestCase):
         )
         self.assertNotIn("reasoning", resp_plain["choices"][0]["message"])
 
+    def test_prepare_strips_echoed_assistant_reasoning(self):
+        from run import Runner
+
+        runner = Runner.__new__(Runner)
+        runner.eos = 2
+        runner.args = SimpleNamespace(
+            effort="low", context=32768, mtp=True, screen=True, cache=False, vision=True
+        )
+        seen = []
+        runner.encode = lambda msgs, effort: (seen.append(msgs), [1, 7])[1]
+        runner.prepare(
+            {
+                "messages": [
+                    {"role": "user", "content": "Remember abc."},
+                    {
+                        "role": "assistant",
+                        "content": "OK",
+                        "reasoning": "thinking...",
+                        "reasoning_content": "legacy",
+                    },
+                    {"role": "user", "content": "Repeat it."},
+                ],
+                "max_tokens": 16,
+            }
+        )
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0][1], {"role": "assistant", "content": "OK"})
+
     def test_bad_file(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "file"
