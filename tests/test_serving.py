@@ -137,6 +137,52 @@ class TestServing(unittest.TestCase):
         )
         self.assertEqual(seen[-1][1]["content"], " ")
 
+    def test_text_parts_do_not_consume_image_slots(self):
+        import threading
+
+        r = fake()
+        r.args.sessions = True
+        r.tok = SimpleNamespace(
+            instruct_tokenizer=SimpleNamespace(tokenizer=Tokenizer()),
+            encode_chat_completion=lambda req: SimpleNamespace(tokens=[7, 8], images=[]),
+        )
+        req_body = json.dumps(
+            {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": "<system-reminder>hi</system-reminder>"},
+                            {"type": "text", "text": "Yo"},
+                        ],
+                    }
+                ],
+                "tools": [
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": "read",
+                            "description": "Read",
+                            "parameters": {"type": "object", "properties": {}},
+                        },
+                    }
+                ],
+            }
+        ).encode()
+        h = Handler.__new__(Handler)
+        h.path = "/tokenize"
+        h.headers = {"Content-Length": str(len(req_body))}
+        h.rfile = io.BytesIO(req_body)
+        h.wfile = io.BytesIO()
+        sent = []
+        h.send = lambda status, obj: sent.append((status, obj))
+        # Exhaust image_slots completely (0 available): a text-only part list must still succeed.
+        sem = threading.BoundedSemaphore(1)
+        sem.acquire()
+        h.server = SimpleNamespace(runner=r, image_slots=sem)
+        h.handle_request()
+        self.assertEqual(sent, [(200, {"count": 2, "tokens": [7, 8]})])
+
     def test_streaming_multi_tool_calls_and_truncation(self):
         class ToolTok:
             def id_to_byte_piece(self, i):

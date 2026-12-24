@@ -210,13 +210,13 @@ class Runner:
             "tool_choice" in request and not tools
         ):
             raise ValueError("Only automatic tool choice is supported")
+        vision_enabled = getattr(self.args, "vision", True)
         if tools is not None:
             if not isinstance(tools, list) or not tools:
                 raise ValueError("Supply a nonempty tool list")
-            tool_calls.messages_ok(messages)
-            count = 0
+            count = tool_calls.messages_ok(messages, vision_enabled=vision_enabled)
         else:
-            count = vision.validate(messages, getattr(self.args, "vision", True))
+            count = vision.validate(messages, vision_enabled)
         kwargs = request.get("chat_template_kwargs", {})
         if (
             not isinstance(kwargs, dict)
@@ -229,7 +229,18 @@ class Runner:
             raise ValueError("Invalid reasoning_effort")
         normalized = [
             {**m, "content": " "}
-            if m.get("role") == "assistant" and not m.get("tool_calls") and m.get("content") == ""
+            if m.get("role") == "assistant"
+            and not m.get("tool_calls")
+            and (
+                m.get("content") == ""
+                or (
+                    isinstance(m.get("content"), list)
+                    and all(
+                        p.get("type") == "text" and p.get("text") == ""
+                        for p in m["content"]
+                    )
+                )
+            )
             else m
             for m in messages
         ]
@@ -238,7 +249,10 @@ class Runner:
                 req = ChatCompletionRequest(
                     messages=normalized, tools=tools, reasoning_effort=effort
                 )
-                ids = self.tok.encode_chat_completion(req).tokens
+                encoded = self.tok.encode_chat_completion(req)
+                ids = encoded.tokens
+                if count and len(encoded.images) != count:
+                    raise ValueError("Inconsistent image count")
             elif count:
                 req = ChatCompletionRequest(messages=normalized, reasoning_effort=effort)
                 encoded = self.tok.encode_chat_completion(req)

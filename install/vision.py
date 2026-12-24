@@ -37,6 +37,30 @@ def prompt(text, paths):
     return [*chunks, {"type": "text", "text": text}]
 
 
+def validate_parts(role, content, enabled=True, *, count=0, total=0):
+    if not isinstance(content, list) or not content:
+        raise ValueError("Expected nonempty message parts")
+    for part in content:
+        if not isinstance(part, dict):
+            raise TypeError("Invalid message part")
+        if part.get("type") == "text" and isinstance(part.get("text"), str):
+            continue
+        value = part.get("image_url")
+        if part.get("type") != "image_url" or not enabled or role != "user":
+            raise ValueError("Unsupported message part")
+        if not isinstance(value, dict) or not isinstance(value.get("url"), str):
+            raise TypeError("Expected image_url.url")
+        header, _, payload = value["url"].partition(",")
+        count += 1
+        if count > 4 or header not in {f"data:{kind};base64" for kind in MIMES.values()}:
+            raise ValueError("Send 1 to 4 inline PNG, JPEG or WebP images")
+        raw = base64.b64decode(payload, validate=True)
+        total += len(raw)
+        if total > BUDGET or header != f"data:{mime(raw)};base64":
+            raise ValueError("Invalid image type or combined size exceeds 6 MiB")
+    return count, total
+
+
 def validate(messages, enabled=True):
     if not isinstance(messages, list) or not messages:
         raise ValueError("Expected messages")
@@ -47,26 +71,11 @@ def validate(messages, enabled=True):
         content = m.get("content")
         if isinstance(content, str):
             continue
-        if not isinstance(content, list) or not content or m["role"] != "user":
+        if not isinstance(content, list) or not content:
             raise ValueError("Only user messages support content parts")
-        for part in content:
-            if not isinstance(part, dict):
-                raise TypeError("Invalid message part")
-            if part.get("type") == "text" and isinstance(part.get("text"), str):
-                continue
-            value = part.get("image_url")
-            if part.get("type") != "image_url" or not enabled:
-                raise ValueError("Unsupported message part")
-            if not isinstance(value, dict) or not isinstance(value.get("url"), str):
-                raise TypeError("Expected image_url.url")
-            header, _, payload = value["url"].partition(",")
-            count += 1
-            if count > 4 or header not in {f"data:{kind};base64" for kind in MIMES.values()}:
-                raise ValueError("Send 1 to 4 inline PNG, JPEG or WebP images")
-            raw = base64.b64decode(payload, validate=True)
-            total += len(raw)
-            if total > BUDGET or header != f"data:{mime(raw)};base64":
-                raise ValueError("Invalid image type or combined size exceeds 6 MiB")
+        count, total = validate_parts(
+            m["role"], content, enabled, count=count, total=total
+        )
     return count
 
 
