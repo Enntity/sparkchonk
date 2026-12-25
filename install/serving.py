@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import completions
 import sessions
 import tool_calls
+from telemetry import Telemetry
 
 
 def encode_wire(body):
@@ -50,6 +51,7 @@ class Dispatch:
         self.runner = runner
         self.window = window
         self.jobs = queue.Queue(maxsize=128)
+        self.telemetry = Telemetry()
         self.worker = threading.Thread(target=self.work, daemon=True)
         self.worker.start()
 
@@ -85,6 +87,7 @@ class Dispatch:
                     self.execute(group)
             except Exception as exc:  # noqa: BLE001 - every waiter must be unblocked
                 for job in group:
+                    self.telemetry.fail(job)
                     job.events.put(exc)
             if closing:
                 return
@@ -101,6 +104,8 @@ class Dispatch:
                 )
                 + "\n"
             )
+        for job in group:
+            self.telemetry.running(job)
         r.child.stdin.write(line)
         r.child.stdin.flush()
         while True:
@@ -110,6 +115,7 @@ class Dispatch:
             job = group[event["lane"]]
             piece = event["chunk"]
             job.tokens.extend(piece)
+            self.telemetry.progress(job)
             job.events.put(piece)
         rows = event["batch"] if len(group) > 1 else [event]
         if len(rows) != len(group):
@@ -117,6 +123,7 @@ class Dispatch:
         for j, row in zip(group, rows):
             if j.body["stream"] and j.tokens != row["ids"]:
                 raise RuntimeError("Stream and final tokens differ")
+            self.telemetry.finish(j, row)
             j.events.put(row)
 
 
@@ -230,6 +237,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send(
                 200, {"object": "list", "data": [{"id": r.model, "object": "model"}]}
             )
+        elif self.path == "/metrics":
+            data = self.server.dispatch.telemetry.render(r.info)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
         else:
             self.send(404, {})
 
@@ -301,10 +315,14 @@ class Handler(BaseHTTPRequestHandler):
                         )
                         r._last_raw_req = (raw_payload, req, dict(body))
                 job = Job(body)
+                self.server.dispatch.telemetry.start(job)
                 self.server.dispatch.jobs.put_nowait(job)
             except queue.Full:
+                self.server.dispatch.telemetry.fail(job)
                 return self.send(503, {"error": "Queue full"})
             except (ValueError, TypeError) as exc:
+                if "job" in locals():
+                    self.server.dispatch.telemetry.fail(job)
                 return self.send(400, {"error": str(exc)})
             if not body["stream"]:
                 obj = job.events.get()

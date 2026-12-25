@@ -160,7 +160,13 @@ curl -sS -N http://127.0.0.1:8893/v1/chat/completions \
        "messages":[{"role":"user","content":"Why does a cat purr?"}]}'
 ```
 
-Use `GET /health`, `GET /v1/models` and `POST /tokenize` for diagnostics.
+Use `GET /health`, `GET /v1/models`, `GET /metrics` and `POST /tokenize` for diagnostics.
+`/metrics` exposes Prometheus-compatible prompt/generation token counters,
+in-flight request/token gauges, prefix-cache totals and KV-pool usage. These
+are process-lifetime counters and reset when the server restarts; completed
+request counters advance when requests finish, while running gauges describe
+currently admitted work. Monitoring tools such as sparkDash can use the vLLM-style
+series without changing inference requests.
 Chat accepts text in system, user and assistant messages. A user message
 can contain ordered `text` and `image_url` parts. Send up to four inline
 PNG, JPEG or WebP data URLs per request, up to 16 megapixels per image,
