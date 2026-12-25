@@ -76,7 +76,7 @@ def run(dispatch):
                     break
                 sequence += 1
                 pending[sequence] = job
-                dispatch.telemetry.running(job)
+                dispatch.telemetry.submitted(job)
                 scope = job.body.pop("scope", None)
                 from serving import encode_wire
 
@@ -114,6 +114,7 @@ def run(dispatch):
                 job.tokens.extend(piece)
                 dispatch.telemetry.progress(job)
                 job.events.put(piece)
+            dispatch.telemetry.queue_update(event["queued"], event["kv_mapped_tokens"])
             r.info.update(
                 kv_mapped_tokens=event["kv_mapped_tokens"], queued=event["queued"]
             )
@@ -122,7 +123,9 @@ def run(dispatch):
                 row = item["row"]
                 if job.body["stream"] and row["ids"] != job.tokens:
                     raise RuntimeError("Stream and final tokens differ")
-                dispatch.telemetry.finish(job, row)
+                from serving import request_finish_reason
+
+                dispatch.telemetry.finish(job, row, request_finish_reason(r, job, row))
                 job.events.put(row)
                 del pending[item["tag"]]
         except Exception as exc:  # noqa: BLE001 - report owner failures to every blocked caller

@@ -163,10 +163,13 @@ curl -sS -N http://127.0.0.1:8893/v1/chat/completions \
 Use `GET /health`, `GET /v1/models`, `GET /metrics` and `POST /tokenize` for diagnostics.
 `/metrics` exposes Prometheus-compatible prompt/generation token counters,
 in-flight request/token gauges, prefix-cache totals and KV-pool usage. These
-are process-lifetime counters and reset when the server restarts; completed
-request counters advance when requests finish, while running gauges describe
-currently admitted work. Monitoring tools such as sparkDash can use the vLLM-style
-series without changing inference requests.
+are process-lifetime counters and reset when the server restarts. Prompt totals
+advance when requests complete; generation totals advance as tokens are processed.
+Running/waiting gauges describe current work. Request outcomes include stop,
+length and tool_calls, while admission rejections are separate from engine errors.
+Monitoring tools such as sparkDash can use the vLLM-style series without changing
+inference requests. SparkChonk does not expose prefill timing, so no prefill-rate
+metrics are inferred.
 Chat accepts text in system, user and assistant messages. A user message
 can contain ordered `text` and `image_url` parts. Send up to four inline
 PNG, JPEG or WebP data URLs per request, up to 16 megapixels per image,
