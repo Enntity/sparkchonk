@@ -36,7 +36,7 @@ for question in ("Write a Python LRU cache.", "Add a test for eviction."):
     print(result["usage"]["prompt_tokens_details"]["cached_tokens"])
 ```
 
-Use one of `session_id`, `cache_salt` or the `X-Session-Id` header.
+Use one of `session_id`, `cache_salt`, `prompt_cache_key` or the `X-Session-Id` header.
 Unscoped local chat shares one namespace. Matching always requires an exact
 token prefix. Changing an earlier message can force a cold read. The
 checkpoint covers the previous **input** through its penultimate token.
@@ -48,9 +48,15 @@ A matching key alone can never restore them.
 
 Ordinary HTTP responses report `timings.cache_source` as `device`, `nvme`
 or `cold`. For streaming, set `stream_options.include_usage` to see the
-reused token count. Image requests bypass text checkpoints. Images, raw
-completions and full-head prompt scoring wait for active chat work to
-drain. The older `--cache` option selects single-lane target-only replay.
+reused token count. Image requests run directly inside the continuous
+scheduler alongside concurrent text lanes, key their placeholders by each
+image's SHA-256 (`vision_cache_key`) so repeated histories reuse KV
+checkpoints (both in-memory and NVMe) while distinct images of identical
+dimensions never collide, skip ViT encoding for KV-cached leading images,
+and cache post-adapter BF16 features in a bounded host LRU
+(`NANO_VISION_CACHE_MB`, default 1024 MiB) for fast KV-miss recovery.
+Raw completions and full-head prompt scoring still wait for active chat work
+to drain. The older `--cache` option selects single-lane target-only replay.
 Leave it off for continuous chat.
 
 ## Size the pool

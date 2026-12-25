@@ -5,7 +5,7 @@
 
 # SparkChonk
 
-**SparkChonk 0.8.0** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench (0.8.0)](results/0.8.0/README.md) · [Leaderboard (Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-080-dgx-spark-tp1)
+**SparkChonk 0.8.1** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench (0.8.0)](results/0.8.0/README.md) · [Leaderboard (Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-080-dgx-spark-tp1)
 
 Run [Mistral 5 Nano Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
 with **text and vision on one Spark**. One command starts a local
@@ -51,6 +51,11 @@ reflect the current board with `0.8.0` included):
 | Warm prefix replay TTFT (8K–262K) | `0.039–0.048 s` (`5.42M`) | **`0.040–0.050 s` (`5.22M` tok/s)** | `0.019–0.030 s` (`8.64M`) | **`0.019–0.028 s` (`9.41M` tok/s)** |
 | RigMark concurrency, C=4 / C=8 (3 rounds) | `130.9` / `205.5` tok/s | **`132.3` / `206.9` tok/s (`207.8` peak)** | `219.9` / `330.4` tok/s | **`219.7` / `330.9` tok/s (`340.8` peak)** |
 | 2-hop needles (16K–131K) | `24/24` in `219.2 s` | **`24/24` in `219.8 s`** | `24/24` in `101.5 s` | **`24/24` in `89.65 s`** |
+
+**What changed in 0.8.1** ([Atlas #62](https://github.com/Enntity/atlas/pull/62)):
+- **64-image conversations & higher budgets**: lifts the inline image ceiling from 4 to **64 images per conversation** (up to 12 MiB per image, 64 MiB combined decoded image bytes, 96 MiB HTTP request body) with dynamic per-request device feature buffers freed right after prefill (also saving 78.3 MiB of static GPU allocation in the vision tower).
+- **Content-addressed vision prefix caching & continuous scheduling**: image turns now stay inside the continuous multi-lane scheduler alongside text lanes, accept `session_id` / `cache_salt` / `prompt_cache_key` / `X-Session-Id`, reuse matching device and NVMe KV checkpoints via SHA-256 content-addressed placeholder keys (zero cross-image collisions), and skip ViT encoding on KV-cached historical images (measured on a 107.6K-token, 5-screenshot agent turn: `24.8 s` cold → `0.051 s` warm TTFT with `0` ViT runs).
+- **Three-tier image caching**: caches validated/packed image patches in Python, elides repeat patch payloads over the runner pipe using synced hash deltas, and caches post-adapter BF16 features in a bounded host LRU (`NANO_VISION_CACHE_MB`, default 1024 MiB; `0.002 s` H2D restore for 5× 720p screenshots on KV miss).
 
 **What changed in 0.8.0** ([Atlas #61](https://github.com/Enntity/atlas/pull/61)):
 - **16-warp `BN=256` dynamic-SMEM W4A4 routed MoE + 128-bit Blackwell BF16 atomic reduction**: upgrades routed expert prefill to `nano_w4a4_up_bm128_bn256` and `nano_w4a4_down_col_bn256_red` (`red.relaxed.gpu.global.add.noftz.v4.bf16x2` + `nano_rmsnorm_mxfp8_bf16`), eliminating `18.1 GB` of scattered intermediate writes and `10×` combine reads across 36 MoE layers.
@@ -164,9 +169,12 @@ curl -sS -N http://127.0.0.1:8893/v1/chat/completions \
 
 Use `GET /health`, `GET /v1/models` and `POST /tokenize` for diagnostics.
 Chat accepts text in system, user and assistant messages. A user message
-can contain ordered `text` and `image_url` parts. Send up to four inline
-PNG, JPEG or WebP data URLs per request, up to 16 megapixels per image,
-6 MiB total decoded file bytes and 16 MiB for the entire JSON request.
+can contain ordered `text` and `image_url` parts. Send up to 64 inline
+PNG, JPEG or WebP data URLs across a conversation, up to 16 megapixels and
+12 MiB per image, 64 MiB total decoded image bytes and 96 MiB for the entire
+JSON request. Repeated images in multi-turn sessions hit the Python pack
+cache, content-addressed KV prefix cache (skipping ViT), and host feature
+LRU (`NANO_VISION_CACHE_MB`, default 1024 MiB).
 Remote URLs, local file URLs, animation, video and audio are unsupported. The CLI accepts repeated `--image` paths.
 
 Greedy decoding is the default. Set `reasoning_effort` to `low`, `high`

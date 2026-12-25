@@ -55,7 +55,9 @@ class Runner:
     def __init__(self, args):
         self._encode_cache = {}
         self._encode_order = []
+        self._rust_vision_hashes = set()
         self.tok = MistralTokenizer.from_file(args.weights / "tekken.json")
+        self._image_cache = vision.install_encoder_cache(self.tok)
         self.eos = self.tok.instruct_tokenizer.tokenizer.eos_id
         self.args = args
         profile = "draft" if args.mtp else "screen" if args.screen else "full"
@@ -103,6 +105,22 @@ class Runner:
         except subprocess.TimeoutExpired:
             self.child.terminate()
             self.child.wait()
+
+    def sync_vision_cache(self, event):
+        if not isinstance(event, dict):
+            return
+        hashes = getattr(self, "_rust_vision_hashes", None)
+        if hashes is None:
+            return
+        for h in event.pop("vision_evicted", ()):
+            hashes.discard(h)
+        for h in event.pop("vision_cached", ()):
+            hashes.add(h)
+
+    def reset_vision_cache(self):
+        hashes = getattr(self, "_rust_vision_hashes", None)
+        if hashes is not None:
+            hashes.clear()
 
     def read(self):
         line = self.child.stdout.readline()
@@ -196,6 +214,7 @@ class Runner:
             "chat_template_kwargs",
             "session_id",
             "cache_salt",
+            "prompt_cache_key",
         }:
             raise ValueError("Unsupported request fields")
         if request.get("model", MODEL) not in (MODEL, "nemochonk-nano"):
@@ -269,21 +288,38 @@ class Runner:
                 ):
                     m = {**m, "content": " "}
             normalized.append(m)
+        packed_images = []
+        image_cache = getattr(self, "_image_cache", None)
         try:
             if tools:
                 req = ChatCompletionRequest(
                     messages=normalized, tools=tools, reasoning_effort=effort
                 )
-                encoded = self.tok.encode_chat_completion(req)
+                ctx = image_cache.capture() if count and image_cache else contextlib.nullcontext()
+                with ctx as captured:
+                    encoded = self.tok.encode_chat_completion(req)
                 ids = encoded.tokens
-                if count and len(encoded.images) != count:
-                    raise ValueError("Inconsistent image count")
+                if count:
+                    if len(encoded.images) != count:
+                        raise ValueError("Inconsistent image count")
+                    packed_images = (
+                        list(captured)
+                        if captured is not None and len(captured) == count
+                        else [vision.pack_b64(image) for image in encoded.images]
+                    )
             elif count:
                 req = ChatCompletionRequest(messages=normalized, reasoning_effort=effort)
-                encoded = self.tok.encode_chat_completion(req)
+                ctx = image_cache.capture() if image_cache else contextlib.nullcontext()
+                with ctx as captured:
+                    encoded = self.tok.encode_chat_completion(req)
                 ids = encoded.tokens
                 if len(encoded.images) != count:
                     raise ValueError("Inconsistent image count")
+                packed_images = (
+                    list(captured)
+                    if captured is not None and len(captured) == count
+                    else [vision.pack_b64(image) for image in encoded.images]
+                )
             else:
                 ids = self.encode(normalized, effort)
         except Exception as e:
@@ -306,19 +342,20 @@ class Runner:
             "mtp": False if temp else self.args.mtp,
             "stream": stream,
         }
-        if "session_id" in request and "cache_salt" in request:
-            raise ValueError("Use either session_id or cache_salt")
-        if "session_id" in request or "cache_salt" in request:
-            scope = request.get("session_id", request.get("cache_salt"))
+        scope_keys = [
+            k for k in ("session_id", "cache_salt", "prompt_cache_key") if k in request
+        ]
+        if len(scope_keys) > 1:
+            raise ValueError("Use one session identifier")
+        if scope_keys:
+            scope = request[scope_keys[0]]
             if not isinstance(scope, str) or not 1 <= len(scope.encode()) <= 256:
                 raise ValueError("Session key must contain 1 to 256 UTF-8 bytes")
             if not getattr(self.args, "sessions", False):
                 raise ValueError("Session caching requires the Spark session profile")
-            if not count:
-                body["scope"] = scope
+            body["scope"] = scope
         if count and not tokenize:
-            body["cache"] = False
-            body["images"] = [vision.pack(image) for image in encoded.images]
+            body["images"] = packed_images
         if temp:
             body["sample"] = [temp, minimum]
         return body
@@ -329,9 +366,18 @@ class Runner:
         body = self.prepare(request)
         if "scope" in body:
             raise ValueError("Use the HTTP session dispatcher for scoped requests")
-        self.child.stdin.write(json.dumps(body) + "\n")
-        self.child.stdin.flush()
-        return self.response(self.read(), request.get("model", MODEL), request)
+        from serving import encode_wire
+
+        wire = encode_wire(body, getattr(self, "_rust_vision_hashes", None))
+        try:
+            self.child.stdin.write(json.dumps(wire, separators=(",", ":")) + "\n")
+            self.child.stdin.flush()
+            result = self.read()
+        except Exception:
+            self.reset_vision_cache()
+            raise
+        self.sync_vision_cache(result)
+        return self.response(result, request.get("model", MODEL), request)
 
     def response(self, result, model, request=None):
         ids = result["prompt"]
@@ -507,8 +553,10 @@ def arguments():
             p.error("NVMe offload requires session mode and 1 to 1024 GiB")
     elif args.prefix_cache_gb is not None:
         p.error("--prefix-cache-gb requires --prefix-cache-dir")
-    if args.image and (not args.vision or args.prompt is None or len(args.image) > 4):
-        p.error("--image requires ask with vision and up to four images")
+    if args.image and (
+        not args.vision or args.prompt is None or len(args.image) > vision.MAX_IMAGES
+    ):
+        p.error(f"--image requires ask with vision and up to {vision.MAX_IMAGES} images")
     return args
 
 

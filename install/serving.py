@@ -18,24 +18,39 @@ import sessions
 import tool_calls
 
 
-def encode_wire(body):
-    """Send long prompt token lists as little-endian u32 base64 to cut IPC parse latency."""
+def encode_wire(body, resident_hashes=None):
+    """Send long prompt token lists as little-endian u32 base64 and elide cached image patches."""
     cached_b64 = body.get("_ids_b64")
     if cached_b64 is not None:
         wire = {k: v for k, v in body.items() if k not in ("ids", "_ids_b64", "_wire_line")}
         wire["ids_b64"] = cached_b64
-        return wire
-    ids = body.get("ids")
-    if isinstance(ids, (list, tuple)) and len(ids) >= 256:
-        arr = array.array("I", ids)
-        if sys.byteorder != "little":
-            arr.byteswap()
-        wire = {k: v for k, v in body.items() if k not in ("ids", "_ids_b64", "_wire_line")}
-        wire["ids_b64"] = base64.b64encode(arr.tobytes()).decode("ascii")
-        return wire
-    if "_ids_b64" in body or "_wire_line" in body:
-        return {k: v for k, v in body.items() if k not in ("_ids_b64", "_wire_line")}
-    return body
+    else:
+        ids = body.get("ids")
+        if isinstance(ids, (list, tuple)) and len(ids) >= 256:
+            arr = array.array("I", ids)
+            if sys.byteorder != "little":
+                arr.byteswap()
+            wire = {k: v for k, v in body.items() if k not in ("ids", "_ids_b64", "_wire_line")}
+            wire["ids_b64"] = base64.b64encode(arr.tobytes()).decode("ascii")
+        elif "_ids_b64" in body or "_wire_line" in body:
+            wire = {k: v for k, v in body.items() if k not in ("_ids_b64", "_wire_line")}
+        else:
+            wire = body
+    images = wire.get("images")
+    if images and resident_hashes:
+        slim = []
+        changed = False
+        for img in images:
+            h = img.get("hash")
+            if h and h in resident_hashes and ("patches_b64" in img or "patches" in img):
+                slim.append({"rows": img["rows"], "cols": img["cols"], "hash": h})
+                changed = True
+            else:
+                slim.append(img)
+        if changed:
+            wire = dict(wire) if wire is body else wire
+            wire["images"] = slim
+    return wire
 
 
 @dataclass
@@ -91,26 +106,34 @@ class Dispatch:
 
     def execute(self, group):
         r = self.runner
+        hashes = getattr(r, "_rust_vision_hashes", None)
         if len(group) == 1 and "_wire_line" in group[0].body:
             line = group[0].body["_wire_line"]
         else:
-            bodies = [encode_wire(j.body) for j in group]
+            bodies = [encode_wire(j.body, hashes) for j in group]
             line = (
                 json.dumps(
                     bodies if len(group) > 1 else bodies[0], separators=(",", ":")
                 )
                 + "\n"
             )
-        r.child.stdin.write(line)
-        r.child.stdin.flush()
-        while True:
-            event = r.read()
-            if "chunk" not in event:
-                break
-            job = group[event["lane"]]
-            piece = event["chunk"]
-            job.tokens.extend(piece)
-            job.events.put(piece)
+        try:
+            r.child.stdin.write(line)
+            r.child.stdin.flush()
+            while True:
+                event = r.read()
+                if "chunk" not in event:
+                    break
+                job = group[event["lane"]]
+                piece = event["chunk"]
+                job.tokens.extend(piece)
+                job.events.put(piece)
+        except Exception:
+            if hasattr(r, "reset_vision_cache"):
+                r.reset_vision_cache()
+            raise
+        if hasattr(r, "sync_vision_cache"):
+            r.sync_vision_cache(event)
         rows = event["batch"] if len(group) > 1 else [event]
         if len(rows) != len(group):
             raise RuntimeError("Atlas returned the wrong number of requests")
@@ -249,8 +272,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             try:
                 size = int(self.headers.get("Content-Length", 0))
-                if not 0 < size <= 16777216:
-                    raise ValueError("Expected a JSON request up to 16 MiB")
+                if not 0 < size <= (96 << 20):
+                    raise ValueError("Expected a JSON request up to 96 MiB")
                 raw_payload = self.rfile.read(size)
                 raw = self.path == "/v1/completions"
                 cached_raw = getattr(r, "_last_raw_req", None) if raw else None
@@ -285,6 +308,7 @@ class Handler(BaseHTTPRequestHandler):
                             not isinstance(req, dict)
                             or "session_id" in req
                             or "cache_salt" in req
+                            or "prompt_cache_key" in req
                         ):
                             raise ValueError("Use one session identifier")
                         req["session_id"] = self.headers["X-Session-Id"]
