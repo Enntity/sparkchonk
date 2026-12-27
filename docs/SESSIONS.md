@@ -77,6 +77,9 @@ per history, capped at one quarter of the shared pool. Context includes reserved
 output at admission, then releases unused tail pages at retirement.
 An arrival can join ongoing decode work. If a request cannot fit beside
 active work, it waits in arrival order. No active history is evicted to make room.
+Closing the connection of a streamed chat cancels it at the next engine tick
+and frees its lane and reserved output. The session keeps its last checkpoint.
+Other requests, including raw completions, run to their end.
 
 RTX Spark under WSL2 and DGX Spark use the same automatic sizing.
 More available CUDA memory increases the budget up to the configured
