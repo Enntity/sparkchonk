@@ -71,8 +71,10 @@ build_engine() (
   "$py" -m pip install -r "$root/install/requirements.txt"
   cd "$atlas"
   cargo build --locked --release -p spark-runtime --example nemochonk
-  cp "$root/install/atlas-source.json" "$work/installed.json"
+  cp "$root/install/atlas-source.json" "$bin.json"
 )
+# The stamp sits beside the engine, so it cannot vouch for another ATLAS_SOURCE.
+engine_ready() { [[ -x "$bin" && -x "$py" ]] && cmp -s "$bin.json" "$root/install/atlas-source.json"; }
 case "$action" in
   build) build_engine ;;
   fetch|download|verify)
@@ -87,7 +89,7 @@ case "$action" in
     cargo test --locked --release -p spark-runtime --example nemochonk -- --include-ignored --test-threads=1
     ;;
   up)
-    if [[ ! -x "$bin" || ! -x "$py" ]] || ! cmp -s "$work/installed.json" "$root/install/atlas-source.json"; then build_engine; fi
+    engine_ready || build_engine
     fetch_args=()
     no_drafter=${NO_DRAFTER:-0}
     for opt in "$@";do
@@ -101,6 +103,7 @@ case "$action" in
     exec python3 "$root/install/service.py" up "$py" "$root/install/run.py" --binary "$bin" --weights "$weights" "$@"
     ;;
   serve|ask|bench|vision|batch-images|context|compare|sweep|prose|regression|lanes|full_session|session_speed)
+    engine_ready || { echo "No engine built for this release in $atlas. Run ./start.sh build" >&2; exit 2; }
     case "$action" in
       ask) script=install/run.py; set -- --prompt "${1:?supply a prompt}" "${@:2}" ;;
       serve) script=install/run.py ;;

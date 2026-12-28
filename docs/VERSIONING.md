@@ -8,7 +8,9 @@ manifest and graphics. Benchmark receipts published after a tag live
 on `main` under `results/<version>/` and identify the measured revision.
 
 The installer stops if the engine directory contains modifications or a
-different revision. To upgrade, stop the running server and choose an empty
-absolute `ATLAS_SOURCE` path for the new engine. Reuse the existing
-`MODEL_ROOT` or set `SPARKCHONK_WEIGHTS` to the checkpoint directory.
+different revision, and `serve`, `ask` and the benchmarks refuse an engine
+that was not built for this checkout. To upgrade, stop the running server
+and choose an empty absolute `ATLAS_SOURCE` path for the new engine. Reuse
+the existing `MODEL_ROOT` or set `SPARKCHONK_WEIGHTS` to the checkpoint
+directory.
 Use `./start.sh verify` to check all eight files without downloading.
