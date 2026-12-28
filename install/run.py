@@ -186,6 +186,7 @@ class Runner:
                 set(request) - {"model", "prompt", "add_special_tokens"}
                 or type(request.get("add_special_tokens", False)) is not bool
                 or not isinstance(request["prompt"], str)
+                or not isinstance(request.get("model", MODEL), str)
                 or request.get("model", MODEL) not in (MODEL, "nemochonk-nano")
             ):
                 raise ValueError("Expected a text prompt")
@@ -197,27 +198,43 @@ class Runner:
                     eos=False,
                 )
             }
-        if not raw and set(request) - {
-            "model",
-            "messages",
-            "max_tokens",
-            "temperature",
-            "stream",
-            "reasoning_effort",
-            "stream_options",
-            "top_p",
-            "min_p",
-            "seed",
-            "tools",
-            "tool_choice",
-            "ignore_eos",
-            "chat_template_kwargs",
-            "session_id",
-            "cache_salt",
-            "prompt_cache_key",
-        }:
-            raise ValueError("Unsupported request fields")
-        if request.get("model", MODEL) not in (MODEL, "nemochonk-nano"):
+        if not raw:
+            if "response_format" in request:
+                raise ValueError("response_format is not supported")
+            unknown = set(request) - {
+                "model",
+                "messages",
+                "max_tokens",
+                "max_completion_tokens",
+                "temperature",
+                "stream",
+                "reasoning_effort",
+                "stream_options",
+                "top_p",
+                "min_p",
+                "seed",
+                "tools",
+                "tool_choice",
+                "parallel_tool_calls",
+                "store",
+                "ignore_eos",
+                "chat_template_kwargs",
+                "session_id",
+                "cache_salt",
+                "prompt_cache_key",
+            }
+            if unknown:
+                if os.environ.get("SPARKCHONK_IGNORE_UNKNOWN_FIELDS", "1") == "0":
+                    raise ValueError("Unsupported request fields")
+                print(
+                    f"Ignoring unsupported request fields: {', '.join(sorted(unknown))}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+        if not isinstance(request.get("model", MODEL), str) or request.get("model", MODEL) not in (
+            MODEL,
+            "nemochonk-nano",
+        ):
             raise ValueError("Unknown model")
         stream = request.get("stream", False)
         opts = request.get("stream_options", {})
@@ -231,7 +248,10 @@ class Runner:
             raise ValueError("Invalid stream options")
         if raw:
             return completions.prepare(self, request)
-        n = request.get("max_tokens", getattr(self.args, "max_tokens", 256))
+        n = request.get(
+            "max_completion_tokens",
+            request.get("max_tokens", getattr(self.args, "max_tokens", 256)),
+        )
         temp = request.get("temperature", 0)
         minimum = request.get("min_p", 0)
         if (
@@ -247,6 +267,11 @@ class Runner:
             raise ValueError("min_p requires a positive temperature")
         messages = request.get("messages")
         tools = request.get("tools")
+        if (
+            ("parallel_tool_calls" in request and type(request["parallel_tool_calls"]) is not bool)
+            or ("store" in request and type(request["store"]) is not bool)
+        ):
+            raise ValueError("Invalid parallel_tool_calls or store")
         if request.get("tool_choice", "auto") != "auto" or (
             "tool_choice" in request and not tools
         ):

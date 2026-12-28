@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
+import contextlib
+import io
+import os
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import tool_calls
 from run import Runner
@@ -38,6 +42,106 @@ class Protocol(unittest.TestCase):
         for value in ["1", False, {}, None]:
             with self.assertRaises(ValueError):
                 self.r.prepare({"seed": value, "messages": []})
+
+    def test_max_completion_tokens_alias(self):
+        body = self.r.prepare(
+            {
+                "messages": [{"role": "user", "content": "Hello"}],
+                "max_completion_tokens": 9,
+            }
+        )
+        self.assertEqual(body["max_tokens"], 9)
+        body = self.r.prepare(
+            {
+                "messages": [{"role": "user", "content": "Hello"}],
+                "max_tokens": 4,
+                "max_completion_tokens": 9,
+            }
+        )
+        self.assertEqual(body["max_tokens"], 9)
+        body = self.r.prepare(
+            {
+                "messages": [{"role": "user", "content": "Hello"}],
+                "max_tokens": 0,
+                "max_completion_tokens": 9,
+            }
+        )
+        self.assertEqual(body["max_tokens"], 9)
+        for bad in (0, -1, True, "9"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "max_completion_tokens": bad,
+                    }
+                )
+
+    def test_parallel_tool_calls_and_store_accepted(self):
+        for request in (
+            {"parallel_tool_calls": True},
+            {"parallel_tool_calls": False},
+            {"store": False},
+            {"store": True},
+        ):
+            with self.subTest(request=request):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "max_tokens": 4,
+                        **request,
+                    }
+                )
+        for request in ({"parallel_tool_calls": "yes"}, {"store": 0}):
+            with self.subTest(request=request), self.assertRaises(ValueError):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        **request,
+                    }
+                )
+
+    def test_unknown_fields_logged_and_ignored(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("SPARKCHONK_IGNORE_UNKNOWN_FIELDS", None)
+            out = io.StringIO()
+            with contextlib.redirect_stderr(out):
+                body = self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "max_tokens": 4,
+                        "some_client_field": 1,
+                    }
+                )
+            self.assertEqual(body["max_tokens"], 4)
+            self.assertIn("some_client_field", out.getvalue())
+        with patch.dict(os.environ, {"SPARKCHONK_IGNORE_UNKNOWN_FIELDS": "0"}):
+            with self.assertRaises(ValueError):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "some_client_field": 1,
+                    }
+                )
+
+    def test_response_format_rejected(self):
+        with patch.dict(os.environ, {"SPARKCHONK_IGNORE_UNKNOWN_FIELDS": "1"}):
+            with self.assertRaises(ValueError):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "response_format": {"type": "json_schema"},
+                    }
+                )
+
+    def test_invalid_model_values_raise_value_error(self):
+        for value in ({}, []):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    self.r.prepare(
+                        {"model": value, "messages": [{"role": "user", "content": "Hi"}]}
+                    )
+                with self.assertRaises(ValueError):
+                    self.r.prepare({"model": value, "prompt": "Hi"}, tokenize=True)
 
     def test_completions(self):
         r = self.r

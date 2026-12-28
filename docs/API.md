@@ -34,3 +34,10 @@ An integer `seed` is accepted for greedy decoding. Sampling with a seed
 is unsupported. An explicit `chat_template_kwargs.enable_thinking=false`
 closes an empty thinking block in the input because the checkpoint only
 defines low, high and max reasoning effort.
+
+`max_completion_tokens` is accepted as an alias for `max_tokens` and
+takes precedence when both are present;
+`parallel_tool_calls` and `store` are validated and ignored. Unknown
+chat fields are logged and ignored unless
+`SPARKCHONK_IGNORE_UNKNOWN_FIELDS=0`. `response_format` is rejected:
+guided decoding is not implemented.
