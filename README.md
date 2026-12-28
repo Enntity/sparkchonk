@@ -5,7 +5,7 @@
 
 # SparkChonk
 
-**SparkChonk 0.8.1** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench (0.8.0)](results/0.8.0/README.md) · [Leaderboard (Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-080-dgx-spark-tp1)
+**SparkChonk 0.8.2** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench (0.8.0)](results/0.8.0/README.md) · [Leaderboard (Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-080-dgx-spark-tp1)
 
 Run [Mistral 5 Nano Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
 with **text and vision on one Spark**. One command starts a local
@@ -51,6 +51,9 @@ reflect the current board with `0.8.0` included):
 | Warm prefix replay TTFT (8K–262K) | `0.039–0.048 s` (`5.42M`) | **`0.040–0.050 s` (`5.22M` tok/s)** | `0.019–0.030 s` (`8.64M`) | **`0.019–0.028 s` (`9.41M` tok/s)** |
 | RigMark concurrency, C=4 / C=8 (3 rounds) | `130.9` / `205.5` tok/s | **`132.3` / `206.9` tok/s (`207.8` peak)** | `219.9` / `330.4` tok/s | **`219.7` / `330.9` tok/s (`340.8` peak)** |
 | 2-hop needles (16K–131K) | `24/24` in `219.2 s` | **`24/24` in `219.8 s`** | `24/24` in `101.5 s` | **`24/24` in `89.65 s`** |
+
+**What changed in 0.8.2** ([Atlas #66](https://github.com/Enntity/atlas/pull/66)):
+- **Hang-ups free their lane**: when the client of a streamed chat disconnects, its answer stops at the next engine tick instead of running to its end. After six clients hung up on 1,500-token answers, the GPU was idle in `0.6 s` instead of `34.7 s` (Spark mode). Speed without hang-ups is unchanged.
 
 **What changed in 0.8.1** ([Atlas #62](https://github.com/Enntity/atlas/pull/62)):
 - **64-image conversations & higher budgets**: lifts the inline image ceiling from 4 to **64 images per conversation** (up to 12 MiB per image, 64 MiB combined decoded image bytes, 96 MiB HTTP request body) with dynamic per-request device feature buffers freed right after prefill (also saving 78.3 MiB of static GPU allocation in the vision tower).
