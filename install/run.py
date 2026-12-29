@@ -277,8 +277,15 @@ class Runner:
             raise ValueError("Invalid parallel_tool_calls or store")
         tool_choice = request.get("tool_choice", "auto")
         if tool_choice == "none":
+            if tools_supplied:
+                try:
+                    ChatCompletionRequest(messages=[], tools=tools)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Invalid tools") from exc
             # No tools in the template: the model cannot emit a tool call.
             tools = None
+        elif tool_choice == "required":
+            raise ValueError("tool_choice=required is not supported")
         elif tool_choice != "auto" or ("tool_choice" in request and not tools_supplied):
             raise ValueError("Only automatic tool choice is supported")
         vision_enabled = getattr(self.args, "vision", True)

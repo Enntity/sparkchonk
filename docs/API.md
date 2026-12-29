@@ -30,6 +30,10 @@ are preserved and the incomplete trailing call is dropped cleanly without
 leaking raw Tekken tool markup into `content` (matching non-streaming behavior).
 Validate and authorize each action in the client before execution.
 
+`tool_choice: "none"` removes tools from the template. Supplied tool definitions
+are validated first. `tool_choice: "required"` is rejected because constrained
+tool decoding is not supported.
+
 An integer `seed` is accepted for greedy decoding. Sampling with a seed
 is unsupported. An explicit `chat_template_kwargs.enable_thinking=false`
 closes an empty thinking block in the input because the checkpoint only

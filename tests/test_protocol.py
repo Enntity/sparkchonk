@@ -216,7 +216,15 @@ class Protocol(unittest.TestCase):
         self.assertEqual(ch["message"]["tool_calls"][0]["function"]["name"], "edit_a")
 
     def test_tool_choice_none_suppresses_tools(self):
-        tools = [{"type": "function", "function": {"name": "edit_a"}}]
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "edit_a",
+                    "parameters": {"type": "object", "properties": {}},
+                },
+            }
+        ]
         for request in ({"tools": tools, "tool_choice": "none"}, {"tool_choice": "none"}):
             with self.subTest(request=request):
                 body = self.r.prepare(
@@ -228,7 +236,7 @@ class Protocol(unittest.TestCase):
                 )
                 # Tools dropped: the plain (no-tools) encoding path is used.
                 self.assertEqual(body["ids"], [1, 7])
-        for bad in ("required", {"type": "function", "function": {"name": "edit_a"}}):
+        for bad in ({"type": "function", "function": {"name": "edit_a"}}, "bogus"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 self.r.prepare(
                     {
@@ -249,6 +257,28 @@ class Protocol(unittest.TestCase):
         msg = resp["choices"][0]["message"]
         self.assertNotIn("tool_calls", msg)
         self.assertEqual(msg["content"], "Working.")
+
+    def test_tool_choice_required_rejected(self):
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "edit_a",
+                    "parameters": {"type": "object", "properties": {}},
+                },
+            }
+        ]
+        for request in (
+            {"tools": tools, "tool_choice": "required"},
+            {"tool_choice": "required"},
+        ):
+            with self.subTest(request=request), self.assertRaises(ValueError):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        **request,
+                    }
+                )
 
     def test_tool_conversations_accept_text_parts_and_user_images(self):
         from test_vision import image_part
