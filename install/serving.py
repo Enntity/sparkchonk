@@ -5,6 +5,7 @@ import array
 import base64
 import codecs
 import json
+import os
 import queue
 import signal
 import socket
@@ -448,7 +449,8 @@ class HTTPServer(ThreadingHTTPServer):
 
 
 def serve(runner):
-    with HTTPServer(("127.0.0.1", runner.args.port), Handler) as server:
+    bind = os.environ.get("SPARKCHONK_BIND", "127.0.0.1")
+    with HTTPServer((bind, runner.args.port), Handler) as server:
         server.runner = runner
         server.slots = threading.BoundedSemaphore(128)
         server.image_slots = threading.BoundedSemaphore(8)
