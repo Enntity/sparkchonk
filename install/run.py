@@ -267,19 +267,22 @@ class Runner:
             raise ValueError("min_p requires a positive temperature")
         messages = request.get("messages")
         tools = request.get("tools")
+        tools_supplied = tools is not None
+        if tools_supplied and (not isinstance(tools, list) or not tools):
+            raise ValueError("Supply a nonempty tool list")
         if (
             ("parallel_tool_calls" in request and type(request["parallel_tool_calls"]) is not bool)
             or ("store" in request and type(request["store"]) is not bool)
         ):
             raise ValueError("Invalid parallel_tool_calls or store")
-        if request.get("tool_choice", "auto") != "auto" or (
-            "tool_choice" in request and not tools
-        ):
+        tool_choice = request.get("tool_choice", "auto")
+        if tool_choice == "none":
+            # No tools in the template: the model cannot emit a tool call.
+            tools = None
+        elif tool_choice != "auto" or ("tool_choice" in request and not tools_supplied):
             raise ValueError("Only automatic tool choice is supported")
         vision_enabled = getattr(self.args, "vision", True)
-        if tools is not None:
-            if not isinstance(tools, list) or not tools:
-                raise ValueError("Supply a nonempty tool list")
+        if tools_supplied:
             count = tool_calls.messages_ok(messages, vision_enabled=vision_enabled)
         else:
             count = vision.validate(messages, vision_enabled)
@@ -421,11 +424,11 @@ class Runner:
             content, calls = tool_calls.parse(
                 self.tok, tokens, truncated=(reason == "length")
             )
-            if calls:
+            if calls and request.get("tool_choice", "auto") != "none":
                 message.update(content=content or None, tool_calls=calls)
                 if reason == "stop":
                     reason = "tool_calls"
-            elif reason == "length":
+            else:
                 message["content"] = content
         return {
             "id": f"chatcmpl-{time.time_ns()}",
