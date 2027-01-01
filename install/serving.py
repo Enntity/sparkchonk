@@ -172,8 +172,8 @@ class Dispatch:
         for j, row in zip(group, rows):
             if j.body["stream"] and j.tokens != row["ids"]:
                 raise RuntimeError("Stream and final tokens differ")
-            j.events.put(row)
             self.metrics.finish(j, row)
+            j.events.put(row)
 
 
 def pieces(tokenizer, eos, events, limit, raw=False, tools=None):

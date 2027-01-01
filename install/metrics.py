@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Token counters under vLLM's Prometheus names, which sparkDash and vLLM dashboards read.
 
 Only the dispatch owner thread writes; HTTP threads read single attributes.
@@ -56,7 +57,7 @@ class Metrics:
         for name, total in (
             ("time_to_first_token_seconds", round(self.ttft, 6)),
             ("request_prefill_time_seconds", round(self.ttft, 6)),
-            ("request_prefill_kv_computed_tokens", self.prompt - self.cached),
+            ("request_prefill_kv_computed_tokens", max(0, self.prompt - self.cached)),
         ):
             lines += [
                 f"# TYPE vllm:{name} summary",

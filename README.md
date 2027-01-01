@@ -5,7 +5,7 @@
 
 # SparkChonk
 
-**SparkChonk 0.8.3** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench (0.8.0)](results/0.8.0/README.md) · [Leaderboard (Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-080-dgx-spark-tp1)
+**SparkChonk 0.9.0** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench (0.8.0)](results/0.8.0/README.md) · [Leaderboard (Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-080-dgx-spark-tp1)
 
 Run [Mistral 5 Nano Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
 with **text and vision on one Spark**. One command starts a local
@@ -51,6 +51,12 @@ reflect the current board with `0.8.0` included):
 | Warm prefix replay TTFT (8K–262K) | `0.039–0.048 s` (`5.42M`) | **`0.040–0.050 s` (`5.22M` tok/s)** | `0.019–0.030 s` (`8.64M`) | **`0.019–0.028 s` (`9.41M` tok/s)** |
 | RigMark concurrency, C=4 / C=8 (3 rounds) | `130.9` / `205.5` tok/s | **`132.3` / `206.9` tok/s (`207.8` peak)** | `219.9` / `330.4` tok/s | **`219.7` / `330.9` tok/s (`340.8` peak)** |
 | 2-hop needles (16K–131K) | `24/24` in `219.2 s` | **`24/24` in `219.8 s`** | `24/24` in `101.5 s` | **`24/24` in `89.65 s`** |
+
+**What changed in 0.9.0** ([Atlas #68](https://github.com/Enntity/atlas/pull/68), [#7](https://github.com/Enntity/sparkchonk/pull/7)):
+- **True 0-ULP certified LM head by default in Spark mode**: disables approximate `NANO_Q2_GREEDY` by default (opt-in via `NANO_Q2_GREEDY=1`) and upgrades the certified AffQ4 LM head to warp-cooperative MSE-optimal block-64 fit, 8-segment round-UP FP16 Cauchy-Schwarz bounds (`0.0%` greedy overflow), single-pass batched filtering (`lm_head_cert_q4_filter_seg8_batch`), and `__stcs` streaming stores.
+- **Deterministic NVFP4 quantization**: replaces non-deterministic `atomicAdd` norm reductions in `nano_quant_nvfp4_mse` with per-row `[N, 2]` outputs reduced in fixed host `f64` order.
+- **Staggered C4 scheduler & prefill quantum**: raises the Spark prefill quantum to `18432` (Strict `4096`) and aligns `prefill_packed` with snapshot-to-end tail completion and stream flushing (`14.57 s` median Staggered C4 wall on Protocol 6 vs `15.52 s` on `0.8.3`, stream 2–4 TTFTs cut by `1.1–1.5 s`, and faster cold prefill across `8K–256K`: `10.7K / 11.4K / 11.1K / 10.5K / 9.3K tok/s`).
+- **Prometheus `/metrics` endpoint**: adds `GET /metrics` with vLLM-named series for dashboards such as `sparkDash`, updating counters before handing rows to HTTP handlers so non-streaming requests never lose token counts.
 
 **What changed in 0.8.3** ([#8](https://github.com/Enntity/sparkchonk/pull/8), same engine as 0.8.2):
 - **Only the matching engine starts**: `./start.sh`, `serve`, `ask` and the benchmarks no longer start an engine that was built for another release. When upgrading, run `./start.sh build` once before `serve`, `ask` or a benchmark.
@@ -273,7 +279,7 @@ are single-request engine rates. They include generated reasoning tokens.
 
 ## The engine
 
-[Atlas source](https://github.com/Enntity/atlas/tree/f25a2a1026a87ec48f43b652318fcee592838b5a/crates/spark-runtime/examples/nemochonk)
+[Atlas source](https://github.com/Enntity/atlas/tree/a73f5c6140c8a839c9ac2a04b4801818c8b08da6/crates/spark-runtime/examples/nemochonk)
 · [Architecture and container](docs/ENGINE.md) · [Pinned source](install/atlas-source.json)
 
 The Python front end runs Mistral Common and the loopback API. Rust and CUDA
