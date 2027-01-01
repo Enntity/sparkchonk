@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import completions
+import metrics
 import sessions
 import tool_calls
 
@@ -85,6 +86,7 @@ class Dispatch:
         self.runner = runner
         self.window = window
         self.jobs = queue.Queue(maxsize=128)
+        self.metrics = metrics.Metrics()
         self.worker = threading.Thread(target=self.work, daemon=True)
         self.worker.start()
 
@@ -125,6 +127,15 @@ class Dispatch:
                 return
 
     def execute(self, group):
+        before = self.metrics.running
+        for _ in group:
+            self.metrics.admit()
+        try:
+            self.exchange(group)
+        finally:
+            self.metrics.fail(self.metrics.running - before)
+
+    def exchange(self, group):
         r = self.runner
         hashes = getattr(r, "_rust_vision_hashes", None)
         if len(group) == 1 and "_wire_line" in group[0].body:
@@ -147,6 +158,7 @@ class Dispatch:
                 job = group[event["lane"]]
                 piece = event["chunk"]
                 job.tokens.extend(piece)
+                self.metrics.chunk(piece)
                 job.events.put(piece)
         except Exception:
             if hasattr(r, "reset_vision_cache"):
@@ -161,6 +173,7 @@ class Dispatch:
             if j.body["stream"] and j.tokens != row["ids"]:
                 raise RuntimeError("Stream and final tokens differ")
             j.events.put(row)
+            self.metrics.finish(j, row)
 
 
 def pieces(tokenizer, eos, events, limit, raw=False, tools=None):
@@ -269,6 +282,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send(503, {"error": "Atlas exited"})
         elif self.path == "/health":
             self.send(200, r.info)
+        elif self.path == "/metrics":
+            dispatch = self.server.dispatch
+            data = dispatch.metrics.render(r.info, dispatch.jobs.qsize()).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; version=0.0.4")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
         elif self.path == "/v1/models":
             self.send(
                 200, {"object": "list", "data": [{"id": r.model, "object": "model"}]}

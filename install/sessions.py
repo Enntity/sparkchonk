@@ -74,6 +74,7 @@ def run(dispatch):
                     break
                 sequence += 1
                 pending[sequence] = job
+                dispatch.metrics.admit()
                 scope = job.body.pop("scope", None)
                 from serving import encode_wire
 
@@ -114,6 +115,7 @@ def run(dispatch):
                 job = pending[event["lane"]]
                 piece = event["chunk"]
                 job.tokens.extend(piece)
+                dispatch.metrics.chunk(piece)
                 job.events.put(piece)
             if hasattr(r, "sync_vision_cache"):
                 r.sync_vision_cache(event)
@@ -127,11 +129,13 @@ def run(dispatch):
                     raise RuntimeError("Stream and final tokens differ")
                 job.events.put(row)
                 del pending[item["tag"]]
+                dispatch.metrics.finish(job, row)
         except Exception as exc:  # noqa: BLE001 - report owner failures to every blocked caller
             if hasattr(r, "reset_vision_cache"):
                 r.reset_vision_cache()
             for job in pending.values():
                 job.events.put(exc)
+            dispatch.metrics.fail(len(pending))
             pending.clear()
             if barrier is not None:
                 barrier.events.put(exc)

@@ -174,6 +174,9 @@ curl -sS -N http://127.0.0.1:8893/v1/chat/completions \
 ```
 
 Use `GET /health`, `GET /v1/models` and `POST /tokenize` for diagnostics.
+`GET /metrics` returns Prometheus text under vLLM's series names. Generated
+tokens of streamed requests count live; prompt and cached tokens count when a
+request finishes. Counters start at zero with the server.
 Chat accepts text in system, user and assistant messages. A user message
 can contain ordered `text` and `image_url` parts. Send up to 64 inline
 PNG, JPEG or WebP data URLs across a conversation, up to 16 megapixels and
