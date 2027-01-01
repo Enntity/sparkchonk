@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 import json
 import threading
 import unittest
@@ -95,6 +96,28 @@ class MetricsTest(unittest.TestCase):
             with self.subTest(sessions=sessions):
                 _, after = self.run_job(sessions, fail=True)
                 self.assertEqual(after["num_requests_running"], 0)
+
+    def test_non_streaming_pop_ids_before_finish_does_not_lose_tokens(self):
+        for sessions in (True, False):
+            with self.subTest(sessions=sessions):
+                row = {"ids": [5, 6, 7], "prompt": 1000, "cached": 600, "ttft_s": 0.5}
+                r = Runner(sessions)
+                r.read = lambda row=row, s=sessions: (
+                    {"done": [{"tag": 1, "row": row}], "kv_mapped_tokens": 50, "queued": 0}
+                    if s
+                    else row
+                )
+                dispatch = Dispatch(r)
+                try:
+                    job = Job({"ids": [1], "stream": False, "mtp": True, "screen": True})
+                    dispatch.jobs.put(job)
+                    got = job.events.get(timeout=5)
+                    got.pop("ids")
+                finally:
+                    dispatch.close()
+                self.assertEqual(dispatch.metrics.generated, 3)
+                self.assertEqual(dispatch.metrics.requests, 1)
+                self.assertEqual(dispatch.metrics.running, 0)
 
 
 if __name__ == "__main__":

@@ -127,9 +127,9 @@ def run(dispatch):
                 row = item["row"]
                 if job.body["stream"] and row["ids"] != job.tokens:
                     raise RuntimeError("Stream and final tokens differ")
-                job.events.put(row)
                 del pending[item["tag"]]
                 dispatch.metrics.finish(job, row)
+                job.events.put(row)
         except Exception as exc:  # noqa: BLE001 - report owner failures to every blocked caller
             if hasattr(r, "reset_vision_cache"):
                 r.reset_vision_cache()
