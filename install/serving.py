@@ -423,7 +423,7 @@ class Handler(BaseHTTPRequestHandler):
             job,
             job.body["max_tokens"],
             raw,
-            r.tok if req.get("tools") else None,
+            r.tok if req.get("tools") and req.get("tool_choice", "auto") != "none" else None,
         ):
             send(delta, finish)
         if req.get("stream_options", {}).get("include_usage"):

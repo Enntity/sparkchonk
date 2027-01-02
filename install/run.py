@@ -186,6 +186,7 @@ class Runner:
                 set(request) - {"model", "prompt", "add_special_tokens"}
                 or type(request.get("add_special_tokens", False)) is not bool
                 or not isinstance(request["prompt"], str)
+                or not isinstance(request.get("model", MODEL), str)
                 or request.get("model", MODEL) not in (MODEL, "nemochonk-nano")
             ):
                 raise ValueError("Expected a text prompt")
@@ -201,6 +202,7 @@ class Runner:
             "model",
             "messages",
             "max_tokens",
+            "max_completion_tokens",
             "temperature",
             "stream",
             "reasoning_effort",
@@ -210,6 +212,8 @@ class Runner:
             "seed",
             "tools",
             "tool_choice",
+            "parallel_tool_calls",
+            "store",
             "ignore_eos",
             "chat_template_kwargs",
             "session_id",
@@ -217,7 +221,10 @@ class Runner:
             "prompt_cache_key",
         }:
             raise ValueError("Unsupported request fields")
-        if request.get("model", MODEL) not in (MODEL, "nemochonk-nano"):
+        if not isinstance(request.get("model", MODEL), str) or request.get("model", MODEL) not in (
+            MODEL,
+            "nemochonk-nano",
+        ):
             raise ValueError("Unknown model")
         stream = request.get("stream", False)
         opts = request.get("stream_options", {})
@@ -231,7 +238,10 @@ class Runner:
             raise ValueError("Invalid stream options")
         if raw:
             return completions.prepare(self, request)
-        n = request.get("max_tokens", getattr(self.args, "max_tokens", 256))
+        n = request.get(
+            "max_completion_tokens",
+            request.get("max_tokens", getattr(self.args, "max_tokens", 256)),
+        )
         temp = request.get("temperature", 0)
         minimum = request.get("min_p", 0)
         if (
@@ -247,14 +257,29 @@ class Runner:
             raise ValueError("min_p requires a positive temperature")
         messages = request.get("messages")
         tools = request.get("tools")
-        if request.get("tool_choice", "auto") != "auto" or (
-            "tool_choice" in request and not tools
+        tools_supplied = tools is not None
+        if tools_supplied and (not isinstance(tools, list) or not tools):
+            raise ValueError("Supply a nonempty tool list")
+        if (
+            ("parallel_tool_calls" in request and type(request["parallel_tool_calls"]) is not bool)
+            or ("store" in request and type(request["store"]) is not bool)
         ):
+            raise ValueError("Invalid parallel_tool_calls or store")
+        tool_choice = request.get("tool_choice", "auto")
+        if tool_choice == "none":
+            if tools_supplied:
+                try:
+                    ChatCompletionRequest(messages=[], tools=tools)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Invalid tools") from exc
+            # No tools in the template: the model cannot emit a tool call.
+            tools = None
+        elif tool_choice == "required":
+            raise ValueError("tool_choice=required is not supported")
+        elif tool_choice != "auto" or ("tool_choice" in request and not tools_supplied):
             raise ValueError("Only automatic tool choice is supported")
         vision_enabled = getattr(self.args, "vision", True)
-        if tools is not None:
-            if not isinstance(tools, list) or not tools:
-                raise ValueError("Supply a nonempty tool list")
+        if tools_supplied:
             count = tool_calls.messages_ok(messages, vision_enabled=vision_enabled)
         else:
             count = vision.validate(messages, vision_enabled)
@@ -396,11 +421,11 @@ class Runner:
             content, calls = tool_calls.parse(
                 self.tok, tokens, truncated=(reason == "length")
             )
-            if calls:
+            if calls and request.get("tool_choice", "auto") != "none":
                 message.update(content=content or None, tool_calls=calls)
                 if reason == "stop":
                     reason = "tool_calls"
-            elif reason == "length":
+            else:
                 message["content"] = content
         return {
             "id": f"chatcmpl-{time.time_ns()}",

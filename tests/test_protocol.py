@@ -39,6 +39,83 @@ class Protocol(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.r.prepare({"seed": value, "messages": []})
 
+    def test_max_completion_tokens_alias(self):
+        body = self.r.prepare(
+            {
+                "messages": [{"role": "user", "content": "Hello"}],
+                "max_completion_tokens": 9,
+            }
+        )
+        self.assertEqual(body["max_tokens"], 9)
+        body = self.r.prepare(
+            {
+                "messages": [{"role": "user", "content": "Hello"}],
+                "max_tokens": 4,
+                "max_completion_tokens": 9,
+            }
+        )
+        self.assertEqual(body["max_tokens"], 9)
+        body = self.r.prepare(
+            {
+                "messages": [{"role": "user", "content": "Hello"}],
+                "max_tokens": 0,
+                "max_completion_tokens": 9,
+            }
+        )
+        self.assertEqual(body["max_tokens"], 9)
+        for bad in (0, -1, True, "9", None):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "max_completion_tokens": bad,
+                    }
+                )
+
+    def test_parallel_tool_calls_and_store_accepted(self):
+        for request in (
+            {"parallel_tool_calls": True},
+            {"parallel_tool_calls": False},
+            {"store": False},
+            {"store": True},
+        ):
+            with self.subTest(request=request):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "max_tokens": 4,
+                        **request,
+                    }
+                )
+        for request in ({"parallel_tool_calls": "yes"}, {"store": 0}):
+            with self.subTest(request=request), self.assertRaises(ValueError):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        **request,
+                    }
+                )
+
+    def test_unknown_fields_still_rejected(self):
+        with self.assertRaises(ValueError):
+            self.r.prepare(
+                {
+                    "messages": [{"role": "user", "content": "Hello"}],
+                    "max_tokens": 4,
+                    "some_client_field": 1,
+                }
+            )
+
+    def test_invalid_model_values_raise_value_error(self):
+        for value in ({}, []):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    self.r.prepare(
+                        {"model": value, "messages": [{"role": "user", "content": "Hi"}]}
+                    )
+                with self.assertRaises(ValueError):
+                    self.r.prepare({"model": value, "prompt": "Hi"}, tokenize=True)
+
     def test_completions(self):
         r = self.r
         req = {
@@ -110,6 +187,79 @@ class Protocol(unittest.TestCase):
         self.assertEqual(ch["message"]["content"], "Working.")
         self.assertEqual(len(ch["message"]["tool_calls"]), 1)
         self.assertEqual(ch["message"]["tool_calls"][0]["function"]["name"], "edit_a")
+
+    def test_tool_choice_none_suppresses_tools(self):
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "edit_a",
+                    "parameters": {"type": "object", "properties": {}},
+                },
+            }
+        ]
+        for request in ({"tools": tools, "tool_choice": "none"}, {"tool_choice": "none"}):
+            with self.subTest(request=request):
+                body = self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "max_tokens": 4,
+                        **request,
+                    }
+                )
+                # Tools dropped: the plain (no-tools) encoding path is used.
+                self.assertEqual(body["ids"], [1, 7])
+        with self.assertRaises(ValueError):
+            self.r.prepare(
+                {
+                    "messages": [{"role": "user", "content": "Hello"}],
+                    "tools": [{"type": "bogus"}],
+                    "tool_choice": "none",
+                }
+            )
+        for bad in ({"type": "function", "function": {"name": "edit_a"}}, "bogus"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "tools": tools,
+                        "tool_choice": bad,
+                    }
+                )
+        t = Tokens()
+        self.r.tok = t
+        prefix = t.encode("Working.", False, False)
+        call = [9, *t.encode("edit_a", False, False), 32, *t.encode('{"x":1}', False, False)]
+        resp = self.r.response(
+            {"prompt": 5, "cached": 0, "ids": [*prefix, *call, 2]},
+            "sparkchonk-nano",
+            {"tools": tools, "tool_choice": "none"},
+        )
+        msg = resp["choices"][0]["message"]
+        self.assertNotIn("tool_calls", msg)
+        self.assertEqual(msg["content"], "Working.")
+
+    def test_tool_choice_required_rejected(self):
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "edit_a",
+                    "parameters": {"type": "object", "properties": {}},
+                },
+            }
+        ]
+        for request in (
+            {"tools": tools, "tool_choice": "required"},
+            {"tool_choice": "required"},
+        ):
+            with self.subTest(request=request), self.assertRaises(ValueError):
+                self.r.prepare(
+                    {
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        **request,
+                    }
+                )
 
     def test_tool_conversations_accept_text_parts_and_user_images(self):
         from test_vision import image_part
