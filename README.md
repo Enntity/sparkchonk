@@ -5,7 +5,7 @@
 
 # SparkChonk
 
-**SparkChonk 0.9.0** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench (0.8.0)](results/0.8.0/README.md) · [Leaderboard (Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-080-dgx-spark-tp1)
+**SparkChonk 0.9.1** · [Versioning](docs/VERSIONING.md) · [Strict and Spark modes](docs/MODES.md) · [SparkModelBench (0.8.0)](results/0.8.0/README.md) · [Leaderboard (Spark · Native Strict)](https://enntity.github.io/sparkmodelbench/?run=nemochonk-nano-95b-a7b-sparkchonk-080-dgx-spark-tp1)
 
 Run [Mistral 5 Nano Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
 with **text and vision on one Spark**. One command starts a local
@@ -51,6 +51,9 @@ reflect the current board with `0.8.0` included):
 | Warm prefix replay TTFT (8K–262K) | `0.039–0.048 s` (`5.42M`) | **`0.040–0.050 s` (`5.22M` tok/s)** | `0.019–0.030 s` (`8.64M`) | **`0.019–0.028 s` (`9.41M` tok/s)** |
 | RigMark concurrency, C=4 / C=8 (3 rounds) | `130.9` / `205.5` tok/s | **`132.3` / `206.9` tok/s (`207.8` peak)** | `219.9` / `330.4` tok/s | **`219.7` / `330.9` tok/s (`340.8` peak)** |
 | 2-hop needles (16K–131K) | `24/24` in `219.2 s` | **`24/24` in `219.8 s`** | `24/24` in `101.5 s` | **`24/24` in `89.65 s`** |
+
+**What changed in 0.9.1** (same Atlas `a73f5c614` engine as 0.9.0):
+- **Chat API compatibility**: accepts `max_completion_tokens` (alias for `max_tokens`), boolean `parallel_tool_calls` and `store`, `tool_choice: "none"` (omitting tools from the prompt after validating supplied definitions), explicit rejection of `tool_choice: "required"`, and non-string `model` validation while preserving strict HTTP 400 validation for unknown fields and loopback-only binding.
 
 **What changed in 0.9.0** ([Atlas #68](https://github.com/Enntity/atlas/pull/68), [#7](https://github.com/Enntity/sparkchonk/pull/7)):
 - **True 0-ULP certified LM head by default in Spark mode**: disables approximate `NANO_Q2_GREEDY` by default (opt-in via `NANO_Q2_GREEDY=1`) and upgrades the certified AffQ4 LM head to warp-cooperative MSE-optimal block-64 fit, 8-segment round-UP FP16 Cauchy-Schwarz bounds (`0.0%` greedy overflow), single-pass batched filtering (`lm_head_cert_q4_filter_seg8_batch`), and `__stcs` streaming stores.
